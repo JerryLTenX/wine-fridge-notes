@@ -35,13 +35,13 @@ export default function AppleIcon() {
           <div
             style={{
               position: 'absolute',
-              top: 0,
+              top: 2,
               left: '50%',
-              width: 28,
-              height: 32,
+              width: 18,
+              height: 34,
               transform: 'translateX(-50%)',
-              borderRadius: '8px 8px 6px 6px',
-              background: 'linear-gradient(180deg, #7c2d12 0%, #451a03 100%)',
+              borderRadius: '7px 7px 5px 5px',
+              background: 'linear-gradient(180deg, #1f2937 0%, #0f172a 100%)',
             }}
           />
           <div
@@ -49,10 +49,10 @@ export default function AppleIcon() {
               position: 'absolute',
               top: 24,
               left: '50%',
-              width: 20,
-              height: 22,
+              width: 14,
+              height: 18,
               transform: 'translateX(-50%)',
-              borderRadius: 7,
+              borderRadius: 5,
               background: 'linear-gradient(180deg, #fbbf24 0%, #d97706 100%)',
               opacity: 0.95,
             }}
@@ -60,53 +60,53 @@ export default function AppleIcon() {
           <div
             style={{
               position: 'absolute',
-              top: 32,
+              top: 38,
               left: '50%',
-              width: 70,
-              height: 100,
+              width: 58,
+              height: 98,
               transform: 'translateX(-50%)',
-              borderRadius: '24px 24px 22px 22px',
-              background: 'linear-gradient(180deg, #f59e0b 0%, #b45309 100%)',
+              borderRadius: '18px 18px 18px 18px',
+              background: 'linear-gradient(180deg, #14532d 0%, #052e16 100%)',
               boxShadow:
-                'inset 0 1px 0 rgba(255, 255, 255, 0.18), inset -8px 0 14px rgba(0, 0, 0, 0.16)',
+                'inset 0 1px 0 rgba(255, 255, 255, 0.16), inset -10px 0 16px rgba(0, 0, 0, 0.22)',
             }}
           />
           <div
             style={{
               position: 'absolute',
-              top: 66,
+              top: 70,
               left: '50%',
-              width: 52,
-              height: 30,
+              width: 44,
+              height: 28,
               transform: 'translateX(-50%)',
-              borderRadius: 10,
-              border: '2px solid rgba(254, 243, 199, 0.85)',
-              background: 'linear-gradient(180deg, #2dd4bf 0%, #0ea5e9 100%)',
-              boxShadow: '0 0 0 1px rgba(15, 23, 42, 0.08) inset',
+              borderRadius: 9,
+              border: '2px solid rgba(254, 240, 138, 0.92)',
+              background: 'linear-gradient(180deg, #0f766e 0%, #06b6d4 100%)',
+              boxShadow: '0 0 0 1px rgba(15, 23, 42, 0.1) inset',
             }}
           />
           <div
             style={{
               position: 'absolute',
-              top: 52,
-              left: 28,
-              width: 10,
-              height: 82,
-              borderRadius: 999,
-              background: 'linear-gradient(180deg, rgba(255,255,255,0.22), rgba(255,255,255,0.02))',
-              transform: 'rotate(-5deg)',
-            }}
-          />
-          <div
-            style={{
-              position: 'absolute',
-              bottom: 8,
+              top: 48,
               left: '50%',
-              width: 78,
+              width: 8,
+              height: 76,
+              transform: 'translateX(-10px) rotate(-7deg)',
+              borderRadius: 999,
+              background: 'linear-gradient(180deg, rgba(255,255,255,0.18), rgba(255,255,255,0.02))',
+            }}
+          />
+          <div
+            style={{
+              position: 'absolute',
+              bottom: 10,
+              left: '50%',
+              width: 72,
               height: 14,
               transform: 'translateX(-50%)',
               borderRadius: 999,
-              background: 'radial-gradient(circle, rgba(148, 163, 184, 0.22), rgba(2, 6, 23, 0))',
+              background: 'radial-gradient(circle, rgba(148, 163, 184, 0.18), rgba(2, 6, 23, 0))',
             }}
           />
         </div>
