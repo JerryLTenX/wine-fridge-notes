@@ -1,0 +1,584 @@
+import { z } from 'zod'
+
+import { getSupabaseServerClient } from '@/lib/supabase/server'
+
+export const beverageCategoryValues = [
+  'still_wine',
+  'sparkling_wine',
+  'champagne',
+  'sake',
+  'beer',
+  'spirits',
+  'other',
+] as const
+
+export const zoneValues = ['upper', 'lower'] as const
+export const shelfPositionValues = ['left', 'center', 'right'] as const
+export const sourceTypeValues = [
+  'bought',
+  'gift',
+  'restaurant',
+  'trip',
+  'unknown',
+] as const
+export const giftSafetyValues = [
+  'safe',
+  'check_provenance',
+  'do_not_gift',
+  'unknown',
+] as const
+
+export const beverageCategorySchema = z.enum(beverageCategoryValues)
+export const zoneSchema = z.enum(zoneValues)
+export const shelfPositionSchema = z.enum(shelfPositionValues)
+export const sourceTypeSchema = z.enum(sourceTypeValues)
+export const giftSafetySchema = z.enum(giftSafetyValues)
+
+const optionalShelfPositionSchema = z.preprocess(
+  (value) => {
+    if (value === '' || value === null || value === undefined) {
+      return undefined
+    }
+
+    return value
+  },
+  shelfPositionSchema.optional()
+)
+
+const optionalYearSchema = z.preprocess(
+  (value) => {
+    if (value === '' || value === null || value === undefined) {
+      return undefined
+    }
+
+    return value
+  },
+  z
+    .coerce
+    .number()
+    .int('Vintage must be a whole year.')
+    .min(1800, 'Vintage looks too early.')
+    .max(2200, 'Vintage looks too late.')
+    .optional()
+)
+
+const optionalDateSchema = z.preprocess(
+  (value) => {
+    if (value === '' || value === null || value === undefined) {
+      return undefined
+    }
+
+    return value
+  },
+  z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Use the YYYY-MM-DD date format.')
+    .optional()
+)
+
+const optionalTrimmedText = (max: number) =>
+  z.preprocess(
+    (value) => {
+      if (value === '' || value === null || value === undefined) {
+        return undefined
+      }
+
+      return typeof value === 'string' ? value.trim() : value
+    },
+    z.string().max(max).optional()
+  )
+
+export const bottleProfileCreateSchema = z.object({
+  producer: z.string().trim().min(1, 'Producer is required.').max(255),
+  bottle_name: z.string().trim().min(1, 'Bottle name is required.').max(255),
+  vintage: optionalYearSchema,
+  beverage_category: beverageCategorySchema,
+  region_country: optionalTrimmedText(255),
+  grape_varietal_style: optionalTrimmedText(255),
+  favorite: z.boolean().optional().default(false),
+  notes: optionalTrimmedText(2000),
+})
+
+export const bottleProfileUpdateSchema = bottleProfileCreateSchema
+
+export const inventoryLotCreateSchema = z.object({
+  quantity: z.coerce
+    .number()
+    .int('Quantity must be a whole number.')
+    .min(1, 'Quantity must be at least 1.'),
+  zone: zoneSchema,
+  shelf: z.string().trim().min(1, 'Shelf is required.').max(255),
+  position: optionalShelfPositionSchema,
+  location_note: optionalTrimmedText(255),
+  source_type: sourceTypeSchema,
+  source_person_or_place: optionalTrimmedText(255),
+  occasion: optionalTrimmedText(255),
+  acquired_at: optionalDateSchema,
+  provenance_note: optionalTrimmedText(2000),
+  social_note: optionalTrimmedText(2000),
+  gift_safety: giftSafetySchema,
+})
+
+export const inventoryLotUpdateSchema = z.object({
+  quantity: z.coerce
+    .number()
+    .int('Quantity must be a whole number.')
+    .min(0, 'Quantity cannot be negative.'),
+  zone: zoneSchema,
+  shelf: z.string().trim().min(1, 'Shelf is required.').max(255),
+  position: optionalShelfPositionSchema,
+  location_note: optionalTrimmedText(255),
+  source_type: sourceTypeSchema,
+  source_person_or_place: optionalTrimmedText(255),
+  occasion: optionalTrimmedText(255),
+  acquired_at: optionalDateSchema,
+  provenance_note: optionalTrimmedText(2000),
+  social_note: optionalTrimmedText(2000),
+  gift_safety: giftSafetySchema,
+})
+
+export type BottleProfileFormValues = z.infer<typeof bottleProfileCreateSchema>
+export type InventoryLotFormValues = z.infer<typeof inventoryLotCreateSchema>
+
+export type BottleProfileRecord = {
+  id: string
+  household_id: string
+  producer: string
+  bottle_name: string
+  vintage: number | null
+  beverage_category: (typeof beverageCategoryValues)[number]
+  region_country: string | null
+  grape_varietal_style: string | null
+  favorite: boolean
+  notes: string | null
+  created_at: string
+  updated_at: string
+  deleted_at: string | null
+}
+
+export type InventoryLotRecord = {
+  id: string
+  household_id: string
+  bottle_profile_id: string
+  quantity: number
+  zone: (typeof zoneValues)[number]
+  shelf: string
+  position: (typeof shelfPositionValues)[number] | null
+  location_note: string | null
+  source_type: (typeof sourceTypeValues)[number]
+  source_person_or_place: string | null
+  occasion: string | null
+  acquired_at: string | null
+  provenance_note: string | null
+  social_note: string | null
+  gift_safety: (typeof giftSafetyValues)[number]
+  created_at: string
+  updated_at: string
+  deleted_at: string | null
+}
+
+export type BottlePhotoRecord = {
+  id: string
+  household_id: string
+  bottle_profile_id: string
+  photo_role: 'front_label' | 'back_label' | 'other'
+  storage_path: string
+  mime_type: string
+  byte_size: number | null
+  width: number | null
+  height: number | null
+  sort_order: number
+  caption: string | null
+  created_at: string
+  updated_at: string
+  deleted_at: string | null
+}
+
+export type BottleSummary = BottleProfileRecord & {
+  active_quantity: number
+  active_lot_count: number
+  lots: InventoryLotRecord[]
+}
+
+export type BottleDetail = BottleProfileRecord & {
+  active_quantity: number
+  active_lot_count: number
+  lots: InventoryLotRecord[]
+  photos: BottlePhotoRecord[]
+}
+
+export function normalizeOptionalText(value: FormDataEntryValue | null) {
+  if (typeof value !== 'string') {
+    return ''
+  }
+
+  return value.trim()
+}
+
+export function displayVintage(vintage: number | null) {
+  return vintage ? `${vintage}` : 'Vintage unknown'
+}
+
+export function buildLocationLabel(lot: Pick<InventoryLotRecord, 'zone' | 'shelf' | 'position' | 'location_note'>) {
+  const zoneLabel = lot.zone === 'upper' ? 'Upper' : 'Lower'
+  const shelfLabel = lot.shelf.trim()
+  const positionLabel = lot.position ? `, ${lot.position}` : ''
+  const noteLabel = lot.location_note ? ` · ${lot.location_note}` : ''
+
+  return `${zoneLabel} shelf ${shelfLabel}${positionLabel}${noteLabel}`
+}
+
+function mapBottleProfile(row: BottleProfileRecord): BottleProfileRecord {
+  return row
+}
+
+function mapLot(row: InventoryLotRecord): InventoryLotRecord {
+  return row
+}
+
+function mapPhoto(row: BottlePhotoRecord): BottlePhotoRecord {
+  return row
+}
+
+export async function getBottleSummaries(householdId: string): Promise<BottleSummary[]> {
+  const supabase = getSupabaseServerClient()
+
+  const [profilesResult, lotsResult] = await Promise.all([
+    supabase
+      .from('bottle_profiles')
+      .select('*')
+      .eq('household_id', householdId)
+      .is('deleted_at', null)
+      .order('producer', { ascending: true })
+      .order('bottle_name', { ascending: true }),
+    supabase
+      .from('inventory_lots')
+      .select('*')
+      .eq('household_id', householdId)
+      .is('deleted_at', null)
+      .order('zone', { ascending: true })
+      .order('shelf', { ascending: true })
+      .order('position', { ascending: true, nullsFirst: false })
+      .order('created_at', { ascending: true }),
+  ])
+
+  if (profilesResult.error) {
+    throw new Error(`Failed to load bottle profiles: ${profilesResult.error.message}`)
+  }
+
+  if (lotsResult.error) {
+    throw new Error(`Failed to load inventory lots: ${lotsResult.error.message}`)
+  }
+
+  const lotsByProfile = new Map<string, InventoryLotRecord[]>()
+
+  for (const row of lotsResult.data ?? []) {
+    const lot = mapLot(row as InventoryLotRecord)
+    const existing = lotsByProfile.get(lot.bottle_profile_id) ?? []
+    existing.push(lot)
+    lotsByProfile.set(lot.bottle_profile_id, existing)
+  }
+
+  return (profilesResult.data ?? []).map((row) => {
+    const profile = mapBottleProfile(row as BottleProfileRecord)
+    const lots = lotsByProfile.get(profile.id) ?? []
+
+    return {
+      ...profile,
+      active_quantity: lots.reduce((sum, lot) => sum + lot.quantity, 0),
+      active_lot_count: lots.length,
+      lots,
+    }
+  })
+}
+
+export async function getBottleDetail(householdId: string, bottleId: string): Promise<BottleDetail | null> {
+  const supabase = getSupabaseServerClient()
+
+  const [profileResult, lotsResult, photosResult] = await Promise.all([
+    supabase
+      .from('bottle_profiles')
+      .select('*')
+      .eq('household_id', householdId)
+      .eq('id', bottleId)
+      .is('deleted_at', null)
+      .maybeSingle(),
+    supabase
+      .from('inventory_lots')
+      .select('*')
+      .eq('household_id', householdId)
+      .eq('bottle_profile_id', bottleId)
+      .is('deleted_at', null)
+      .order('zone', { ascending: true })
+      .order('shelf', { ascending: true })
+      .order('position', { ascending: true, nullsFirst: false })
+      .order('created_at', { ascending: true }),
+    supabase
+      .from('bottle_photos')
+      .select('*')
+      .eq('household_id', householdId)
+      .eq('bottle_profile_id', bottleId)
+      .is('deleted_at', null)
+      .order('sort_order', { ascending: true })
+      .order('created_at', { ascending: true }),
+  ])
+
+  if (profileResult.error) {
+    throw new Error(`Failed to load bottle: ${profileResult.error.message}`)
+  }
+
+  if (!profileResult.data) {
+    return null
+  }
+
+  if (lotsResult.error) {
+    throw new Error(`Failed to load bottle lots: ${lotsResult.error.message}`)
+  }
+
+  if (photosResult.error) {
+    throw new Error(`Failed to load bottle photos: ${photosResult.error.message}`)
+  }
+
+  const lots = (lotsResult.data ?? []).map((row) => mapLot(row as InventoryLotRecord))
+  const photos = (photosResult.data ?? []).map((row) => mapPhoto(row as BottlePhotoRecord))
+
+  return {
+    ...mapBottleProfile(profileResult.data as BottleProfileRecord),
+    active_quantity: lots.reduce((sum, lot) => sum + lot.quantity, 0),
+    active_lot_count: lots.length,
+    lots,
+    photos,
+  }
+}
+
+export async function getLotById(householdId: string, lotId: string) {
+  const supabase = getSupabaseServerClient()
+
+  const { data, error } = await supabase
+    .from('inventory_lots')
+    .select('*')
+    .eq('household_id', householdId)
+    .eq('id', lotId)
+    .is('deleted_at', null)
+    .maybeSingle()
+
+  if (error) {
+    throw new Error(`Failed to load lot: ${error.message}`)
+  }
+
+  return data ? (mapLot(data as InventoryLotRecord) as InventoryLotRecord) : null
+}
+
+export async function createBottleProfileWithFirstLot(
+  householdId: string,
+  profileInput: z.infer<typeof bottleProfileCreateSchema>,
+  lotInput: z.infer<typeof inventoryLotCreateSchema>
+) {
+  const supabase = getSupabaseServerClient()
+
+  const { data: profile, error: profileError } = await supabase
+    .from('bottle_profiles')
+    .insert({
+      household_id: householdId,
+      producer: profileInput.producer,
+      bottle_name: profileInput.bottle_name,
+      vintage: profileInput.vintage ?? null,
+      beverage_category: profileInput.beverage_category,
+      region_country: normalizeString(profileInput.region_country),
+      grape_varietal_style: normalizeString(profileInput.grape_varietal_style),
+      favorite: profileInput.favorite ?? false,
+      notes: normalizeString(profileInput.notes),
+    })
+    .select('*')
+    .single()
+
+  if (profileError || !profile) {
+    throw new Error(`Failed to create bottle profile: ${profileError?.message ?? 'Unknown error'}`)
+  }
+
+  const { error: lotError } = await supabase.from('inventory_lots').insert({
+    household_id: householdId,
+    bottle_profile_id: profile.id,
+    quantity: lotInput.quantity,
+    zone: lotInput.zone,
+    shelf: lotInput.shelf,
+    position: normalizeEnum(lotInput.position) ?? null,
+    location_note: normalizeString(lotInput.location_note),
+    source_type: lotInput.source_type,
+    source_person_or_place: normalizeString(lotInput.source_person_or_place),
+    occasion: normalizeString(lotInput.occasion),
+    acquired_at: lotInput.acquired_at || null,
+    provenance_note: normalizeString(lotInput.provenance_note),
+    social_note: normalizeString(lotInput.social_note),
+    gift_safety: lotInput.gift_safety,
+  })
+
+  if (lotError) {
+    await supabase
+      .from('bottle_profiles')
+      .update({ deleted_at: new Date().toISOString() })
+      .eq('id', profile.id)
+      .eq('household_id', householdId)
+    throw new Error(`Failed to create initial lot: ${lotError.message}`)
+  }
+
+  return profile.id as string
+}
+
+export async function updateBottleProfile(
+  householdId: string,
+  bottleId: string,
+  profileInput: z.infer<typeof bottleProfileUpdateSchema>
+) {
+  const supabase = getSupabaseServerClient()
+  const { error } = await supabase
+    .from('bottle_profiles')
+    .update({
+      producer: profileInput.producer,
+      bottle_name: profileInput.bottle_name,
+      vintage: profileInput.vintage ?? null,
+      beverage_category: profileInput.beverage_category,
+      region_country: normalizeString(profileInput.region_country),
+      grape_varietal_style: normalizeString(profileInput.grape_varietal_style),
+      favorite: profileInput.favorite ?? false,
+      notes: normalizeString(profileInput.notes),
+    })
+    .eq('id', bottleId)
+    .eq('household_id', householdId)
+    .is('deleted_at', null)
+
+  if (error) {
+    throw new Error(`Failed to update bottle profile: ${error.message}`)
+  }
+}
+
+export async function createInventoryLot(
+  householdId: string,
+  bottleId: string,
+  lotInput: z.infer<typeof inventoryLotCreateSchema>
+) {
+  const supabase = getSupabaseServerClient()
+
+  const { error } = await supabase.from('inventory_lots').insert({
+    household_id: householdId,
+    bottle_profile_id: bottleId,
+    quantity: lotInput.quantity,
+    zone: lotInput.zone,
+    shelf: lotInput.shelf,
+    position: normalizeEnum(lotInput.position) ?? null,
+    location_note: normalizeString(lotInput.location_note),
+    source_type: lotInput.source_type,
+    source_person_or_place: normalizeString(lotInput.source_person_or_place),
+    occasion: normalizeString(lotInput.occasion),
+    acquired_at: lotInput.acquired_at || null,
+    provenance_note: normalizeString(lotInput.provenance_note),
+    social_note: normalizeString(lotInput.social_note),
+    gift_safety: lotInput.gift_safety,
+  })
+
+  if (error) {
+    throw new Error(`Failed to create lot: ${error.message}`)
+  }
+}
+
+export async function updateInventoryLot(
+  householdId: string,
+  lotId: string,
+  lotInput: z.infer<typeof inventoryLotUpdateSchema>
+) {
+  const supabase = getSupabaseServerClient()
+
+  const { error } = await supabase
+    .from('inventory_lots')
+    .update({
+      quantity: lotInput.quantity,
+      zone: lotInput.zone,
+      shelf: lotInput.shelf,
+      position: normalizeEnum(lotInput.position) ?? null,
+      location_note: normalizeString(lotInput.location_note),
+      source_type: lotInput.source_type,
+      source_person_or_place: normalizeString(lotInput.source_person_or_place),
+      occasion: normalizeString(lotInput.occasion),
+      acquired_at: lotInput.acquired_at || null,
+      provenance_note: normalizeString(lotInput.provenance_note),
+      social_note: normalizeString(lotInput.social_note),
+      gift_safety: lotInput.gift_safety,
+    })
+    .eq('id', lotId)
+    .eq('household_id', householdId)
+    .is('deleted_at', null)
+
+  if (error) {
+    throw new Error(`Failed to update lot: ${error.message}`)
+  }
+}
+
+export async function softDeleteBottleProfile(householdId: string, bottleId: string) {
+  const supabase = getSupabaseServerClient()
+  const timestamp = new Date().toISOString()
+
+  const [profileResult, lotsResult, photosResult] = await Promise.all([
+    supabase
+      .from('bottle_profiles')
+      .update({ deleted_at: timestamp })
+      .eq('id', bottleId)
+      .eq('household_id', householdId)
+      .is('deleted_at', null),
+    supabase
+      .from('inventory_lots')
+      .update({ deleted_at: timestamp })
+      .eq('household_id', householdId)
+      .eq('bottle_profile_id', bottleId)
+      .is('deleted_at', null),
+    supabase
+      .from('bottle_photos')
+      .update({ deleted_at: timestamp })
+      .eq('household_id', householdId)
+      .eq('bottle_profile_id', bottleId)
+      .is('deleted_at', null),
+  ])
+
+  if (profileResult.error) {
+    throw new Error(`Failed to delete bottle profile: ${profileResult.error.message}`)
+  }
+
+  if (lotsResult.error) {
+    throw new Error(`Failed to delete bottle lots: ${lotsResult.error.message}`)
+  }
+
+  if (photosResult.error) {
+    throw new Error(`Failed to delete bottle photos: ${photosResult.error.message}`)
+  }
+}
+
+export async function softDeleteInventoryLot(householdId: string, lotId: string) {
+  const supabase = getSupabaseServerClient()
+
+  const { error } = await supabase
+    .from('inventory_lots')
+    .update({ deleted_at: new Date().toISOString() })
+    .eq('id', lotId)
+    .eq('household_id', householdId)
+    .is('deleted_at', null)
+
+  if (error) {
+    throw new Error(`Failed to delete lot: ${error.message}`)
+  }
+}
+
+export function normalizeString(value: FormDataEntryValue | string | null | undefined) {
+  if (typeof value !== 'string') {
+    return null
+  }
+
+  const trimmed = value.trim()
+  return trimmed.length > 0 ? trimmed : null
+}
+
+export function normalizeEnum<T extends string>(value: T | '' | null | undefined) {
+  if (value === '' || value === null || value === undefined) {
+    return null
+  }
+
+  return value
+}

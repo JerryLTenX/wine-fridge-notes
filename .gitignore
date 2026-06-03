@@ -9,4 +9,6 @@ out
 .env.test.local
 .env.production.local
 *.tsbuildinfo
+.vercel
+supabase/.temp
 .DS_Store
