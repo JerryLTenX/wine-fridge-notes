@@ -76,6 +76,12 @@ export type DraftPhotoView = DraftPhotoRecord & {
   signed_url: string | null
 }
 
+export type DraftDetail = DraftRecord & {
+  photos: DraftPhotoView[]
+  has_front_label: boolean
+  can_proceed_to_review: boolean
+}
+
 export type DraftPhotoUploadTicketInput = {
   fileName: string
   contentType: string
@@ -136,6 +142,13 @@ export async function getDraftPhotoReadUrl(storagePath: string) {
 export async function getDraftPhotoReadUrls(storagePaths: string[]) {
   const results = await Promise.all(storagePaths.map((storagePath) => getDraftPhotoReadUrl(storagePath)))
   return results
+}
+
+async function hydrateDraftPhotoView(photo: DraftPhotoRecord): Promise<DraftPhotoView> {
+  return {
+    ...photo,
+    signed_url: await getDraftPhotoReadUrl(photo.storage_path),
+  }
 }
 
 export async function createDraft(
@@ -199,6 +212,28 @@ export async function listDraftPhotos(
   }
 
   return (data ?? []).map((row) => row as DraftPhotoRecord)
+}
+
+export async function getDraftDetail(
+  householdId: string,
+  draftId: string
+): Promise<DraftDetail | null> {
+  const draft = await getDraftById(householdId, draftId)
+
+  if (!draft) {
+    return null
+  }
+
+  const photos = await listDraftPhotos(householdId, draftId)
+  const hydratedPhotos = await Promise.all(photos.map((photo) => hydrateDraftPhotoView(photo)))
+  const hasFrontLabel = hydratedPhotos.some((photo) => photo.photo_role === 'front_label')
+
+  return {
+    ...draft,
+    photos: hydratedPhotos,
+    has_front_label: hasFrontLabel,
+    can_proceed_to_review: hasFrontLabel && draft.status !== 'abandoned' && draft.status !== 'discarded' && draft.status !== 'saved',
+  }
 }
 
 export async function createDraftPhotoUploadTicket(
@@ -323,6 +358,30 @@ export async function verifyDraftPhotoUpload(
     fileName,
     mimeType,
     byteSize: typeof match.metadata.size === 'number' ? match.metadata.size : null,
+  }
+}
+
+export async function updateDraftPhotoStatusFromInventory(
+  householdId: string,
+  draftId: string
+) {
+  const supabase = getSupabaseServerClient()
+  const photos = await listDraftPhotos(householdId, draftId)
+  const hasFrontLabel = photos.some((photo) => photo.photo_role === 'front_label')
+  const nextStatus: DraftStatus = hasFrontLabel ? 'ready_to_analyze' : 'uploaded'
+
+  const { error } = await supabase
+    .from('drafts')
+    .update({
+      status: nextStatus,
+      analysis_error: null,
+    })
+    .eq('household_id', householdId)
+    .eq('id', draftId)
+    .is('deleted_at', null)
+
+  if (error) {
+    throw new Error(`Failed to update draft status: ${error.message}`)
   }
 }
 

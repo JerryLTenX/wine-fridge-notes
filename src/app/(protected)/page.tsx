@@ -24,7 +24,7 @@ export default async function HomePage() {
                 {bottles.length} bottle{bottles.length === 1 ? '' : 's'} ready to browse
               </h1>
               <p className="text-sm leading-6 text-slate-400">
-                {totalQuantity} on hand · {totalLots} lots
+                {totalQuantity} on hand, {totalLots} lots
               </p>
             </div>
 
@@ -43,14 +43,13 @@ export default async function HomePage() {
 
           <div className="flex flex-col gap-3 sm:flex-row">
             <Link
-              href="/bottles/new"
+              href="/add"
               className="inline-flex min-h-11 items-center justify-center rounded-full bg-amber-300 px-5 text-sm font-semibold text-slate-950 transition hover:bg-amber-200"
             >
               Add bottle
             </Link>
             <p className="text-sm leading-6 text-slate-400 sm:self-center">
-              Add the bottle profile and first lot together, then edit or add lots
-              as the fridge changes.
+              Choose manual add or a photo draft, then edit lots as the fridge changes.
             </p>
           </div>
         </section>
@@ -86,14 +85,13 @@ export default async function HomePage() {
 
           <div className="mt-6 flex flex-col gap-3 sm:flex-row">
             <Link
-              href="/bottles/new"
+              href="/add"
               className="inline-flex min-h-11 items-center justify-center rounded-full bg-amber-300 px-5 text-sm font-semibold text-slate-950 transition hover:bg-amber-200"
             >
               Add bottle
             </Link>
             <p className="text-sm leading-6 text-slate-400 sm:self-center">
-              Add the bottle profile and first lot together, then edit or add lots
-              as the fridge changes.
+              Choose manual add or a photo draft, then edit lots as the fridge changes.
             </p>
           </div>
         </section>

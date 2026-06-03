@@ -36,6 +36,12 @@ export default async function BottlePhotosPage({
 
         <div className="mt-6 flex flex-wrap gap-3">
           <Link
+            href="/"
+            className="inline-flex min-h-11 items-center justify-center rounded-full border border-slate-700 bg-slate-950 px-5 text-sm font-medium text-slate-100 transition hover:border-amber-300/40 hover:text-amber-200"
+          >
+            Back to inventory
+          </Link>
+          <Link
             href={`/bottles/${bottle.id}`}
             className="inline-flex min-h-11 items-center justify-center rounded-full border border-slate-700 bg-slate-950 px-5 text-sm font-medium text-slate-100 transition hover:border-amber-300/40 hover:text-amber-200"
           >
