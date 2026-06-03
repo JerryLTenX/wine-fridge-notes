@@ -8,76 +8,72 @@ function BottleCard({ bottle }: { bottle: BottleSummary }) {
   const coverLabel = bottle.cover_photo ? bottle.cover_photo.photo_role.replaceAll('_', ' ') : 'Bottle photo'
 
   return (
-    <article className="group flex h-full flex-col rounded-[1.75rem] border border-slate-800/80 bg-slate-950/70 p-5 shadow-soft transition hover:-translate-y-0.5 hover:border-amber-300/30">
-      <div className="mb-4 overflow-hidden rounded-[1.4rem] border border-slate-800 bg-slate-900/70">
-        <div className="aspect-[4/3]">
+    <article className="group flex h-full flex-col overflow-hidden rounded-[1.55rem] border border-slate-800/80 bg-slate-950/70 shadow-soft transition hover:-translate-y-0.5 hover:border-amber-300/30">
+      <div className="overflow-hidden border-b border-slate-800 bg-slate-900/70">
+        <div className="aspect-[16/10]">
           <PhotoFrame
             src={bottle.cover_photo?.signed_url ?? null}
             alt={`${bottle.producer} ${bottle.bottle_name} cover photo`}
             label={coverLabel}
-            className="rounded-[1.4rem]"
+            className="rounded-none"
           />
         </div>
       </div>
 
-      <div className="flex items-start justify-between gap-4">
-        <div className="space-y-2">
-          <p className="text-xs font-semibold uppercase tracking-[0.22em] text-amber-300/80">
-            {bottle.beverage_category.replaceAll('_', ' ')}
-          </p>
-          <h3 className="text-lg font-semibold text-slate-50">
-            <Link href={`/bottles/${bottle.id}`} className="transition hover:text-amber-200">
-              {bottle.producer}
-            </Link>
-          </h3>
-          <p className="text-sm leading-6 text-slate-300">{bottle.bottle_name}</p>
+      <div className="flex flex-1 flex-col gap-3 p-4">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0 space-y-1">
+            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-amber-300/80">
+              {bottle.beverage_category.replaceAll('_', ' ')}
+            </p>
+            <h3 className="truncate text-base font-semibold text-slate-50">
+              <Link href={`/bottles/${bottle.id}`} className="transition hover:text-amber-200">
+                {bottle.producer}
+              </Link>
+            </h3>
+            <p className="line-clamp-2 text-sm leading-5 text-slate-300">
+              {bottle.bottle_name}
+            </p>
+          </div>
+          {bottle.favorite ? (
+            <span className="shrink-0 rounded-full border border-amber-400/30 bg-amber-400/10 px-2.5 py-1 text-[11px] font-medium text-amber-200">
+              Favorite
+            </span>
+          ) : null}
         </div>
-        {bottle.favorite ? (
-          <span className="rounded-full border border-amber-400/30 bg-amber-400/10 px-3 py-1 text-xs font-medium text-amber-200">
-            Favorite
+
+        <div className="flex flex-wrap gap-2 text-xs font-medium text-slate-200">
+          <span className="rounded-full border border-slate-800 bg-slate-950/70 px-2.5 py-1">
+            {displayVintage(bottle.vintage)}
           </span>
-        ) : null}
-      </div>
-
-      <div className="mt-5 grid gap-3 text-sm text-slate-300">
-        <div className="rounded-2xl border border-slate-800 bg-slate-950/60 px-4 py-3">
-          <p className="text-xs uppercase tracking-[0.18em] text-slate-500">Vintage</p>
-          <p className="mt-1 font-medium text-slate-100">{displayVintage(bottle.vintage)}</p>
+          <span className="rounded-full border border-slate-800 bg-slate-950/70 px-2.5 py-1">
+            {bottle.active_quantity} bottle{bottle.active_quantity === 1 ? '' : 's'}
+          </span>
+          <span className="rounded-full border border-slate-800 bg-slate-950/70 px-2.5 py-1">
+            {bottle.photo_count} photo{bottle.photo_count === 1 ? '' : 's'}
+          </span>
         </div>
 
-        <div className="rounded-2xl border border-slate-800 bg-slate-950/60 px-4 py-3">
-          <p className="text-xs uppercase tracking-[0.18em] text-slate-500">Quantity</p>
-          <p className="mt-1 font-medium text-slate-100">
-            {bottle.active_quantity} bottle{bottle.active_quantity === 1 ? '' : 's'} across {bottle.active_lot_count}{' '}
-            lot{bottle.active_lot_count === 1 ? '' : 's'}
-          </p>
-        </div>
-
-        <div className="rounded-2xl border border-slate-800 bg-slate-950/60 px-4 py-3">
-          <p className="text-xs uppercase tracking-[0.18em] text-slate-500">Photos</p>
-          <p className="mt-1 font-medium text-slate-100">
-            {bottle.photo_count} active photo{bottle.photo_count === 1 ? '' : 's'}
-          </p>
-        </div>
-
-        <div className="rounded-2xl border border-slate-800 bg-slate-950/60 px-4 py-3">
-          <p className="text-xs uppercase tracking-[0.18em] text-slate-500">Current location</p>
-          <p className="mt-1 font-medium text-slate-100">
+        <div className="space-y-1 text-sm text-slate-300">
+          <p className="font-medium text-slate-100">
             {primaryLot ? buildLocationLabel(primaryLot) : 'No active lot'}
           </p>
+          <p className="text-xs uppercase tracking-[0.18em] text-slate-500">
+            {bottle.region_country ?? 'Region not set'}
+          </p>
         </div>
-      </div>
 
-      <div className="mt-5 flex items-center justify-between gap-3 text-sm">
-        <span className="text-slate-400">
-          {bottle.region_country ?? 'Region not set'}
-        </span>
-        <Link
-          href={`/bottles/${bottle.id}`}
-          className="inline-flex items-center rounded-full border border-slate-700 bg-slate-950 px-4 py-2 font-medium text-slate-100 transition hover:border-amber-300/40 hover:text-amber-200"
-        >
-          Open
-        </Link>
+        <div className="mt-auto flex items-center justify-between gap-3 text-sm">
+          <span className="text-slate-400">
+            {bottle.active_lot_count} lot{bottle.active_lot_count === 1 ? '' : 's'}
+          </span>
+          <Link
+            href={`/bottles/${bottle.id}`}
+            className="inline-flex items-center rounded-full border border-slate-700 bg-slate-950 px-4 py-2 font-medium text-slate-100 transition hover:border-amber-300/40 hover:text-amber-200"
+          >
+            Open
+          </Link>
+        </div>
       </div>
     </article>
   )

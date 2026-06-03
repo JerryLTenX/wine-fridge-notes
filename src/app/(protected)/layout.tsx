@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation'
 import type { ReactNode } from 'react'
 
 import { LogoutButton } from '@/components/logout-button'
+import { ProtectedFooterNav } from '@/components/protected-footer-nav'
 import { SESSION_COOKIE_NAME, verifySessionToken } from '@/lib/auth'
 
 export default async function ProtectedLayout({
@@ -33,9 +34,11 @@ export default async function ProtectedLayout({
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
+      <main className="mx-auto max-w-6xl px-4 py-8 pb-28 sm:px-6 sm:pb-32 lg:px-8 md:pb-8">
         {children}
       </main>
+
+      <ProtectedFooterNav />
     </div>
   )
 }

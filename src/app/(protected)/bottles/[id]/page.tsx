@@ -187,6 +187,7 @@ export default async function BottleDetailPage({
           photos={bottle.photos}
           returnTo={`/bottles/${bottle.id}`}
           showActions
+          variant="strip"
         />
       </section>
 
