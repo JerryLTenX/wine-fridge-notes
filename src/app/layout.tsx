@@ -7,6 +7,9 @@ import './globals.css'
 export const metadata: Metadata = {
   title: 'Wine Fridge Notes',
   description: 'Private household wine fridge management app.',
+  icons: {
+    apple: '/apple-icon',
+  },
 }
 
 export const viewport: Viewport = {
