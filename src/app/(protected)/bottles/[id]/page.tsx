@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 
 import { deleteBottleAction, deleteLotAction } from '@/app/(protected)/inventory-actions'
+import { PhotoFrame } from '@/components/photo-frame'
 import { PhotoGallery } from '@/components/photo-gallery'
 import { buildLocationLabel, displayVintage, type InventoryLotRecord } from '@/lib/inventory'
 import { getBottleDetail } from '@/lib/inventory'
@@ -93,6 +94,11 @@ export default async function BottleDetailPage({
     notFound()
   }
 
+  const coverPhoto = bottle.cover_photo
+  const additionalPhotos = coverPhoto
+    ? bottle.photos.filter((photo) => photo.id !== coverPhoto.id)
+    : bottle.photos
+
   return (
     <div className="space-y-5">
       <div className="flex items-center justify-between gap-3">
@@ -105,8 +111,19 @@ export default async function BottleDetailPage({
       </div>
 
       <section className="rounded-[1.75rem] border border-slate-700/70 bg-slate-950/65 p-5 shadow-soft sm:p-6">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-          <div className="min-w-0 space-y-3">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:gap-5">
+          <div className="w-full overflow-hidden rounded-[1.45rem] border border-slate-800/80 bg-slate-900/70 lg:w-[14.5rem] xl:w-[16rem]">
+            <div className="aspect-[4/3] sm:aspect-[5/4]">
+              <PhotoFrame
+                src={coverPhoto?.signed_url ?? null}
+                alt={`${bottle.producer} ${bottle.bottle_name} cover photo`}
+                label="Bottle photo"
+                className="rounded-none"
+              />
+            </div>
+          </div>
+
+          <div className="min-w-0 flex-1 space-y-3">
             <div className="flex flex-wrap items-center gap-2">
               <span className="rounded-full border border-amber-400/30 bg-amber-400/10 px-2.5 py-1 text-[11px] font-medium text-amber-200">
                 {bottle.beverage_category.replaceAll('_', ' ')}
@@ -129,18 +146,18 @@ export default async function BottleDetailPage({
             <p className="max-w-3xl text-sm leading-6 text-slate-300">
               {bottle.notes ?? 'No bottle notes yet.'}
             </p>
-          </div>
 
-          <div className="grid gap-2 sm:grid-cols-2 lg:min-w-[18rem] lg:max-w-[20rem]">
-            <div className="rounded-[1.2rem] border border-slate-800 bg-slate-950/70 px-4 py-3">
-              <p className="text-[11px] uppercase tracking-[0.18em] text-slate-500">Quantity</p>
-              <p className="mt-1 text-2xl font-semibold text-slate-50">{bottle.active_quantity}</p>
-              <p className="text-xs text-slate-400">Active bottles</p>
-            </div>
-            <div className="rounded-[1.2rem] border border-slate-800 bg-slate-950/70 px-4 py-3">
-              <p className="text-[11px] uppercase tracking-[0.18em] text-slate-500">Lots</p>
-              <p className="mt-1 text-2xl font-semibold text-slate-50">{bottle.active_lot_count}</p>
-              <p className="text-xs text-slate-400">Separate records</p>
+            <div className="grid gap-2 sm:grid-cols-2 lg:max-w-[22rem]">
+              <div className="rounded-[1.2rem] border border-slate-800 bg-slate-950/70 px-4 py-3">
+                <p className="text-[11px] uppercase tracking-[0.18em] text-slate-500">Quantity</p>
+                <p className="mt-1 text-2xl font-semibold text-slate-50">{bottle.active_quantity}</p>
+                <p className="text-xs text-slate-400">Active bottles</p>
+              </div>
+              <div className="rounded-[1.2rem] border border-slate-800 bg-slate-950/70 px-4 py-3">
+                <p className="text-[11px] uppercase tracking-[0.18em] text-slate-500">Lots</p>
+                <p className="mt-1 text-2xl font-semibold text-slate-50">{bottle.active_lot_count}</p>
+                <p className="text-xs text-slate-400">Separate records</p>
+              </div>
             </div>
           </div>
         </div>
@@ -176,22 +193,24 @@ export default async function BottleDetailPage({
         </div>
       </section>
 
-      <section className="space-y-3 rounded-[1.75rem] border border-slate-800/80 bg-slate-950/70 p-4 sm:p-5">
+      {additionalPhotos.length > 0 ? (
+        <section className="space-y-3 rounded-[1.75rem] border border-slate-800/80 bg-slate-950/70 p-4 sm:p-5">
         <div className="space-y-1">
           <p className="text-xs font-semibold uppercase tracking-[0.24em] text-amber-300/80">
-            Photos
+            Additional photos
           </p>
-          <h2 className="text-xl font-semibold text-slate-50">Bottle photos</h2>
+          <h2 className="text-xl font-semibold text-slate-50">Additional photos</h2>
         </div>
 
         <PhotoGallery
           bottleId={bottle.id}
-          photos={bottle.photos}
+          photos={additionalPhotos}
           returnTo={`/bottles/${bottle.id}`}
           showActions
           variant="strip"
         />
-      </section>
+        </section>
+      ) : null}
 
       <section className="space-y-3 rounded-[1.75rem] border border-slate-800/80 bg-slate-950/70 p-4 sm:p-5">
         <div className="space-y-1">
