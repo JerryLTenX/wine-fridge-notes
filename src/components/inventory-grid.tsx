@@ -8,9 +8,13 @@ function BottleCard({ bottle }: { bottle: BottleSummary }) {
   const coverLabel = bottle.cover_photo ? bottle.cover_photo.photo_role.replaceAll('_', ' ') : 'Bottle photo'
 
   return (
-    <article className="group flex h-full flex-col overflow-hidden rounded-[1.55rem] border border-slate-800/80 bg-slate-950/70 shadow-soft transition hover:-translate-y-0.5 hover:border-amber-300/30">
+    <Link
+      href={`/bottles/${bottle.id}`}
+      className="group flex h-full flex-col overflow-hidden rounded-[1.35rem] border border-slate-800/80 bg-slate-950/70 shadow-soft transition hover:-translate-y-0.5 hover:border-amber-300/30 focus:outline-none focus:ring-2 focus:ring-amber-300/40"
+      aria-label={`${bottle.producer} ${bottle.bottle_name}`}
+    >
       <div className="overflow-hidden border-b border-slate-800 bg-slate-900/70">
-        <div className="aspect-[16/10]">
+        <div className="h-40 sm:h-48">
           <PhotoFrame
             src={bottle.cover_photo?.signed_url ?? null}
             alt={`${bottle.producer} ${bottle.bottle_name} cover photo`}
@@ -20,16 +24,14 @@ function BottleCard({ bottle }: { bottle: BottleSummary }) {
         </div>
       </div>
 
-      <div className="flex flex-1 flex-col gap-3 p-4">
+      <div className="flex flex-1 flex-col gap-2.5 p-3.5 sm:p-4">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 space-y-1">
             <p className="text-xs font-semibold uppercase tracking-[0.22em] text-amber-300/80">
               {bottle.beverage_category.replaceAll('_', ' ')}
             </p>
-            <h3 className="truncate text-base font-semibold text-slate-50">
-              <Link href={`/bottles/${bottle.id}`} className="transition hover:text-amber-200">
-                {bottle.producer}
-              </Link>
+            <h3 className="truncate text-base font-semibold text-slate-50 transition group-hover:text-amber-200">
+              {bottle.producer}
             </h3>
             <p className="line-clamp-2 text-sm leading-5 text-slate-300">
               {bottle.bottle_name}
@@ -42,7 +44,7 @@ function BottleCard({ bottle }: { bottle: BottleSummary }) {
           ) : null}
         </div>
 
-        <div className="flex flex-wrap gap-2 text-xs font-medium text-slate-200">
+        <div className="flex flex-wrap gap-2 text-[11px] font-medium text-slate-200">
           <span className="rounded-full border border-slate-800 bg-slate-950/70 px-2.5 py-1">
             {displayVintage(bottle.vintage)}
           </span>
@@ -63,28 +65,23 @@ function BottleCard({ bottle }: { bottle: BottleSummary }) {
           </p>
         </div>
 
-        <div className="mt-auto flex items-center justify-between gap-3 text-sm">
-          <span className="text-slate-400">
+        <div className="mt-auto flex items-center justify-between gap-3 text-xs text-slate-400">
+          <span>
             {bottle.active_lot_count} lot{bottle.active_lot_count === 1 ? '' : 's'}
           </span>
-          <Link
-            href={`/bottles/${bottle.id}`}
-            className="inline-flex items-center rounded-full border border-slate-700 bg-slate-950 px-4 py-2 font-medium text-slate-100 transition hover:border-amber-300/40 hover:text-amber-200"
-          >
-            Open
-          </Link>
+          <span>
+            {bottle.photo_count} photo{bottle.photo_count === 1 ? '' : 's'}
+          </span>
         </div>
       </div>
-    </article>
+    </Link>
   )
 }
 
 export function InventoryGrid({
   bottles,
-  totalQuantity,
 }: {
   bottles: BottleSummary[]
-  totalQuantity: number
 }) {
   if (bottles.length === 0) {
     return (
@@ -108,34 +105,6 @@ export function InventoryGrid({
 
   return (
     <section className="space-y-4">
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <article className="rounded-[1.5rem] border border-slate-800/80 bg-slate-950/70 p-5">
-          <p className="text-xs font-semibold uppercase tracking-[0.22em] text-slate-500">
-            Profiles
-          </p>
-          <p className="mt-2 text-3xl font-semibold text-slate-50">{bottles.length}</p>
-          <p className="mt-1 text-sm text-slate-400">Active bottle identities</p>
-        </article>
-
-        <article className="rounded-[1.5rem] border border-slate-800/80 bg-slate-950/70 p-5">
-          <p className="text-xs font-semibold uppercase tracking-[0.22em] text-slate-500">
-            Bottles on hand
-          </p>
-          <p className="mt-2 text-3xl font-semibold text-slate-50">{totalQuantity}</p>
-          <p className="mt-1 text-sm text-slate-400">Across active lots</p>
-        </article>
-
-        <article className="rounded-[1.5rem] border border-slate-800/80 bg-slate-950/70 p-5">
-          <p className="text-xs font-semibold uppercase tracking-[0.22em] text-slate-500">
-            Inventory depth
-          </p>
-          <p className="mt-2 text-3xl font-semibold text-slate-50">
-            {bottles.reduce((sum, bottle) => sum + bottle.active_lot_count, 0)}
-          </p>
-          <p className="mt-1 text-sm text-slate-400">Lots carrying provenance</p>
-        </article>
-      </div>
-
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {bottles.map((bottle) => (
           <BottleCard key={bottle.id} bottle={bottle} />
