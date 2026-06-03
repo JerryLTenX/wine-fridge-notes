@@ -422,6 +422,7 @@ export async function markDraftAnalysisRunning(
       status: 'analyzing',
       analysis_model: analysisModel,
       analysis_error: null,
+      analysis_raw_text: null,
       analysis_requested_at: timestamp,
       analysis_completed_at: null,
       updated_at: timestamp,

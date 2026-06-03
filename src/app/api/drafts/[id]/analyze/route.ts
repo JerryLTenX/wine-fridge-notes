@@ -3,8 +3,12 @@ import { NextResponse } from 'next/server'
 import {
   buildDraftAnalysisMessages,
   draftAnalysisSchema,
+  extractStructuredObjectFromOpenAIResponse,
   getDraftAnalysisConfirmationMap,
   extractTextFromOpenAIResponse,
+  formatOpenAIResponseSummary,
+  getOpenAIAnalysisErrorMessage,
+  summarizeOpenAIResponse,
   stripJsonCodeFence,
 } from '@/lib/draft-analysis'
 import {
@@ -21,7 +25,11 @@ function friendlyOpenAIError(message: string) {
     return 'OpenAI is not configured yet. Add OPENAI_API_KEY to enable analysis.'
   }
 
-  if (message.toLowerCase().includes('model')) {
+  if (
+    message.toLowerCase().includes('configured openai model could not be used') ||
+    message.toLowerCase().includes('unsupported model') ||
+    message.toLowerCase().includes('model config')
+  ) {
     return 'The configured OpenAI model could not be used. Check OPENAI_MODEL and try again.'
   }
 
@@ -36,6 +44,7 @@ export async function POST(
   let draftId = ''
   let analysisModel: string | null = null
   let rawAnalysisText: string | null = null
+  let lastResponseSummary: ReturnType<typeof summarizeOpenAIResponse> | null = null
 
   try {
     householdId = await requireHouseholdId()
@@ -63,6 +72,15 @@ export async function POST(
       const config = getOpenAIConfig()
       analysisModel = config.model
 
+      console.info('[draft-analyze] start', {
+        draftId,
+        model: analysisModel,
+        photoCount: draft.photos.filter((photo) => Boolean(photo.signed_url)).length,
+        photoRoles: draft.photos
+          .filter((photo) => Boolean(photo.signed_url))
+          .map((photo) => photo.photo_role),
+      })
+
       await markDraftAnalysisRunning(householdId, draftId, analysisModel)
 
       const response = await fetch('https://api.openai.com/v1/responses', {
@@ -89,39 +107,65 @@ export async function POST(
       })
 
       const responsePayload = await response.json().catch(() => null)
+      const responseSummary = summarizeOpenAIResponse(responsePayload)
+      lastResponseSummary = responseSummary
+
+      console.info('[draft-analyze] openai-response', {
+        draftId,
+        responseId: responseSummary.id,
+        status: responseSummary.status,
+        model: responseSummary.model,
+        topLevelKeys: responseSummary.topLevelKeys,
+        outputItemTypes: responseSummary.outputItemTypes,
+        errorCode: responseSummary.errorCode,
+        errorMessage: responseSummary.errorMessage,
+        incompleteReason: responseSummary.incompleteReason,
+      })
 
       if (!response.ok) {
-        const responseMessage =
-          (responsePayload as { error?: { message?: string }; message?: string } | null)?.error
-            ?.message ??
-          (responsePayload as { message?: string } | null)?.message ??
-          'OpenAI could not analyze this draft right now.'
-
-        throw new Error(responseMessage)
+        throw new Error(
+          getOpenAIAnalysisErrorMessage(
+            responseSummary,
+            'OpenAI could not analyze this draft right now.'
+          )
+        )
       }
 
       const outputText = extractTextFromOpenAIResponse(responsePayload)
+      const structuredCandidate = extractStructuredObjectFromOpenAIResponse(responsePayload)
 
-      if (!outputText) {
-        throw new Error('OpenAI returned no analysis text.')
+      if (!outputText && !structuredCandidate) {
+        throw new Error(getOpenAIAnalysisErrorMessage(responseSummary))
       }
 
-      rawAnalysisText = outputText
-      const cleaned = stripJsonCodeFence(outputText)
-      rawAnalysisText = cleaned
+      let parsedJson: unknown = null
+      let rawTextForStorage: string | null = null
 
-      let parsedJson: unknown
+      if (outputText) {
+        const cleaned = stripJsonCodeFence(outputText)
+        rawTextForStorage = cleaned
 
-      try {
-        parsedJson = JSON.parse(cleaned)
-      } catch {
+        try {
+          parsedJson = JSON.parse(cleaned)
+        } catch {
+          // Some Responses payloads place structured output in a nested field instead of
+          // a raw JSON text string. Fall back to the structured candidate below.
+        }
+      }
+
+      if (!parsedJson && structuredCandidate) {
+        parsedJson = structuredCandidate
+        rawTextForStorage = JSON.stringify(structuredCandidate, null, 2)
+      }
+
+      if (!parsedJson) {
         throw new Error('OpenAI returned invalid JSON.')
       }
 
       const parsed = draftAnalysisSchema.safeParse(parsedJson)
 
       if (!parsed.success) {
-        throw new Error('OpenAI returned structured analysis that did not match the expected schema.')
+        throw new Error('Model returned structured output that did not match the expected schema.')
       }
 
       const analysisData = {
@@ -134,8 +178,9 @@ export async function POST(
         draftId,
         analysisModel,
         analysisData as Record<string, unknown>,
-        cleaned
+        rawTextForStorage
       )
+      rawAnalysisText = rawTextForStorage
 
       return NextResponse.json({
         ok: true,
@@ -145,12 +190,19 @@ export async function POST(
       const message =
         analysisError instanceof Error ? friendlyOpenAIError(analysisError.message) : 'Analysis failed.'
 
+      console.warn('[draft-analyze] failed', {
+        draftId,
+        model: analysisModel,
+        message,
+      })
+
       await markDraftAnalysisFailed(
         householdId,
         draftId,
         analysisModel,
         message,
-        rawAnalysisText
+        rawAnalysisText ??
+          (lastResponseSummary ? formatOpenAIResponseSummary(lastResponseSummary) : null)
       ).catch(() => null)
 
       return NextResponse.json({ error: message }, { status: 503 })
@@ -165,7 +217,7 @@ export async function POST(
         draftId,
         analysisModel,
         message,
-        rawAnalysisText
+        rawAnalysisText ?? (lastResponseSummary ? formatOpenAIResponseSummary(lastResponseSummary) : null)
       ).catch(() => null)
     }
 

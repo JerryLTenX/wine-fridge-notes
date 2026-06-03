@@ -51,7 +51,10 @@ export default async function DraftReviewPage({
     redirect(`/bottles/${draft.saved_bottle_profile_id}`)
   }
 
-  const analysisResult = draft.analysis_json ? draftAnalysisSchema.safeParse(draft.analysis_json) : null
+  const analysisResult =
+    draft.status === 'needs_review' && draft.analysis_json
+      ? draftAnalysisSchema.safeParse(draft.analysis_json)
+      : null
   const analysis = analysisResult?.success ? analysisResult.data : null
 
   return (

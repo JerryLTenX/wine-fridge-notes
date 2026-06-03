@@ -87,6 +87,19 @@ export type DraftAnalysisField<T> = {
 
 export type DraftAnalysisConfidenceMap = DraftAnalysis['needs_confirmation']
 
+export type OpenAIResponseSummary = {
+  id: string | null
+  status: string | null
+  model: string | null
+  topLevelKeys: string[]
+  outputItemTypes: string[]
+  hasOutputText: boolean
+  hasRefusal: boolean
+  errorCode: string | null
+  errorMessage: string | null
+  incompleteReason: string | null
+}
+
 export function getDraftAnalysisConfirmationMap(
   analysis: DraftAnalysis | null | undefined
 ): DraftAnalysisConfidenceMap {
@@ -180,6 +193,14 @@ export function extractTextFromOpenAIResponse(payload: unknown) {
       chunks.push(node.output_text)
     }
 
+    if (typeof node.json === 'string') {
+      chunks.push(node.json)
+    }
+
+    if (typeof node.arguments === 'string') {
+      chunks.push(node.arguments)
+    }
+
     if (typeof node.content === 'string') {
       chunks.push(node.content)
     }
@@ -197,6 +218,192 @@ export function extractTextFromOpenAIResponse(payload: unknown) {
 
   const text = chunks.join('\n').trim()
   return text || null
+}
+
+function collectStructuredObjectCandidate(value: unknown): unknown | null {
+  const seen = new WeakSet<object>()
+
+  const visit = (input: unknown): unknown | null => {
+    if (!input || typeof input !== 'object') {
+      return null
+    }
+
+    if (seen.has(input as object)) {
+      return null
+    }
+
+    seen.add(input as object)
+
+    if (Array.isArray(input)) {
+      for (const item of input) {
+        const found = visit(item)
+        if (found) {
+          return found
+        }
+      }
+
+      return null
+    }
+
+    const node = input as Record<string, unknown>
+
+    for (const key of ['output_parsed', 'parsed', 'structured_output']) {
+      const candidate = node[key]
+      if (candidate && typeof candidate === 'object') {
+        return candidate
+      }
+    }
+
+    const jsonCandidate = node.json
+    if (jsonCandidate && typeof jsonCandidate === 'object') {
+      return jsonCandidate
+    }
+
+    const directTextCandidate = node.text
+    if (typeof directTextCandidate === 'string' && directTextCandidate.trim()) {
+      const cleaned = stripJsonCodeFence(directTextCandidate)
+
+      if (cleaned.startsWith('{') || cleaned.startsWith('[')) {
+        try {
+          return JSON.parse(cleaned)
+        } catch {
+          // fall through and keep walking the response
+        }
+      }
+    }
+
+    for (const key of ['output', 'content']) {
+      const next = node[key]
+
+      if (Array.isArray(next)) {
+        for (const item of next) {
+          const found = visit(item)
+          if (found) {
+            return found
+          }
+        }
+      }
+    }
+
+    return null
+  }
+
+  return visit(value)
+}
+
+function collectOutputItemTypes(value: unknown) {
+  const seen = new WeakSet<object>()
+  const itemTypes = new Set<string>()
+
+  const visit = (input: unknown) => {
+    if (!input || typeof input !== 'object') {
+      return
+    }
+
+    if (seen.has(input as object)) {
+      return
+    }
+
+    seen.add(input as object)
+
+    if (Array.isArray(input)) {
+      input.forEach(visit)
+      return
+    }
+
+    const node = input as Record<string, unknown>
+
+    if (typeof node.type === 'string') {
+      itemTypes.add(node.type)
+    }
+
+    if (Array.isArray(node.output)) {
+      node.output.forEach(visit)
+    }
+
+    if (Array.isArray(node.content)) {
+      node.content.forEach(visit)
+    }
+  }
+
+  visit(value)
+  return [...itemTypes]
+}
+
+export function summarizeOpenAIResponse(payload: unknown): OpenAIResponseSummary {
+  if (!payload || typeof payload !== 'object') {
+    return {
+      id: null,
+      status: null,
+      model: null,
+      topLevelKeys: [],
+      outputItemTypes: [],
+      hasOutputText: false,
+      hasRefusal: false,
+      errorCode: null,
+      errorMessage: null,
+      incompleteReason: null,
+    }
+  }
+
+  const record = payload as Record<string, unknown>
+  const errorRecord =
+    record.error && typeof record.error === 'object' ? (record.error as Record<string, unknown>) : null
+  const incompleteDetails =
+    record.incomplete_details && typeof record.incomplete_details === 'object'
+      ? (record.incomplete_details as Record<string, unknown>)
+      : null
+  const outputItemTypes = collectOutputItemTypes(record.output)
+
+  return {
+    id: typeof record.id === 'string' ? record.id : null,
+    status: typeof record.status === 'string' ? record.status : null,
+    model: typeof record.model === 'string' ? record.model : null,
+    topLevelKeys: Object.keys(record).sort(),
+    outputItemTypes,
+    hasOutputText:
+      typeof record.output_text === 'string' && record.output_text.trim().length > 0,
+    hasRefusal:
+      outputItemTypes.includes('refusal') ||
+      outputItemTypes.includes('message.refusal') ||
+      Boolean(record.refusal) ||
+      Boolean(incompleteDetails?.reason === 'content_filter'),
+    errorCode: errorRecord && typeof errorRecord.code === 'string' ? errorRecord.code : null,
+    errorMessage:
+      errorRecord && typeof errorRecord.message === 'string' ? errorRecord.message : null,
+    incompleteReason:
+      incompleteDetails && typeof incompleteDetails.reason === 'string'
+        ? incompleteDetails.reason
+        : null,
+  }
+}
+
+export function formatOpenAIResponseSummary(summary: OpenAIResponseSummary) {
+  return JSON.stringify(summary, null, 2)
+}
+
+export function getOpenAIAnalysisErrorMessage(summary: OpenAIResponseSummary, fallback = 'Analysis failed.') {
+  if (summary.errorMessage) {
+    return `OpenAI request failed: ${summary.errorMessage}`
+  }
+
+  if (summary.incompleteReason === 'content_filter' || summary.hasRefusal) {
+    return 'Model returned a refusal or was unable to analyze the images.'
+  }
+
+  if (summary.incompleteReason && summary.incompleteReason !== 'unknown') {
+    return `Model returned incomplete output (${summary.incompleteReason}).`
+  }
+
+  if (!summary.outputItemTypes.length && !summary.hasOutputText) {
+    return 'Model returned no usable structured output.'
+  }
+
+  return fallback
+}
+
+export function extractStructuredObjectFromOpenAIResponse(payload: unknown) {
+  return collectStructuredObjectCandidate(payload)
 }
 
 export function stripJsonCodeFence(text: string) {
