@@ -1,11 +1,18 @@
 import type { Metadata } from 'next'
+import type { Viewport } from 'next'
 import type { ReactNode } from 'react'
 
 import './globals.css'
 
 export const metadata: Metadata = {
-  title: 'Wine Fridge',
+  title: 'Wine Fridge Notes',
   description: 'Private household wine fridge management app.',
+}
+
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
 }
 
 export default function RootLayout({
@@ -15,7 +22,9 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body className="min-h-screen bg-transparent antialiased [padding-top:env(safe-area-inset-top)] [padding-bottom:env(safe-area-inset-bottom)]">
+        {children}
+      </body>
     </html>
   )
 }

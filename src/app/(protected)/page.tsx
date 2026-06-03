@@ -4,12 +4,12 @@ const featureCards = [
     body: 'Bottle cards, notes, status, and location will land here once data is wired up.',
   },
   {
-    title: 'Add by photo',
-    body: 'Phase 2 will add explicit photo upload and analysis review.',
+    title: 'Supabase foundation',
+    body: 'Phase 2 will add the database, storage, and manual inventory CRUD that support the real bottle records.',
   },
   {
     title: 'Choose a bottle',
-    body: 'A ranked shortlist from current inventory will arrive after the core data model is in place.',
+    body: 'A ranked shortlist from current inventory will arrive after the core data model and manual inventory flows are in place.',
   },
 ]
 
@@ -22,7 +22,7 @@ export default function HomePage() {
             Phase 1 foundation
           </p>
           <h1 className="text-4xl font-semibold tracking-tight text-slate-50 sm:text-5xl">
-            The private wine fridge shell is in place.
+            The private Wine Fridge Notes shell is in place.
           </h1>
           <p className="text-base leading-7 text-slate-300">
             This build starts with the shared household gate and a clean app
@@ -81,7 +81,47 @@ export default function HomePage() {
           </ul>
         </aside>
       </section>
+
+      <section className="rounded-[2rem] border border-slate-800/80 bg-slate-950/60 p-6">
+        <h2 className="text-xl font-semibold text-slate-50">Roadmap snapshot</h2>
+        <div className="mt-4 grid gap-4 md:grid-cols-3">
+          <article className="rounded-[1.25rem] border border-slate-800 bg-slate-950/80 p-4">
+            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-amber-300/80">
+              Phase 2
+            </p>
+            <h3 className="mt-2 text-sm font-semibold text-slate-50">
+              Supabase wiring, schema, and manual inventory foundation
+            </h3>
+            <p className="mt-2 text-sm leading-6 text-slate-300">
+              This is where the real data model, storage, and bottle CRUD begin.
+            </p>
+          </article>
+
+          <article className="rounded-[1.25rem] border border-slate-800 bg-slate-950/80 p-4">
+            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-amber-300/80">
+              Phase 3
+            </p>
+            <h3 className="mt-2 text-sm font-semibold text-slate-50">
+              Photo analysis and bottle review
+            </h3>
+            <p className="mt-2 text-sm leading-6 text-slate-300">
+              Explicit Analyze flow, draft review, and AI extraction arrive after the manual base is solid.
+            </p>
+          </article>
+
+          <article className="rounded-[1.25rem] border border-slate-800 bg-slate-950/80 p-4">
+            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-amber-300/80">
+              Phase 4
+            </p>
+            <h3 className="mt-2 text-sm font-semibold text-slate-50">
+              Consume and choose flows
+            </h3>
+            <p className="mt-2 text-sm leading-6 text-slate-300">
+              Drink tracking, adjustments, and grounded recommendations come once inventory is reliable.
+            </p>
+          </article>
+        </div>
+      </section>
     </div>
   )
 }
-

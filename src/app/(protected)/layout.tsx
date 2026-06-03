@@ -23,7 +23,7 @@ export default async function ProtectedLayout({
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-4 sm:px-6 lg:px-8">
           <div className="space-y-1">
             <p className="text-xs font-semibold uppercase tracking-[0.28em] text-amber-300/80">
-              Wine Fridge
+              Wine Fridge Notes
             </p>
             <p className="text-sm text-slate-300">
               Private household inventory shell

@@ -24,7 +24,7 @@ export default async function LoginPage() {
       <div className="w-full max-w-md rounded-[2rem] border border-slate-700/70 bg-slate-950/70 p-8 shadow-soft backdrop-blur-xl">
         <div className="space-y-3">
           <p className="text-sm font-medium uppercase tracking-[0.24em] text-amber-300/80">
-            Wine Fridge
+            Wine Fridge Notes
           </p>
           <h1 className="text-3xl font-semibold tracking-tight text-slate-50">
             Shared household passcode
@@ -42,4 +42,3 @@ export default async function LoginPage() {
     </main>
   )
 }
-
