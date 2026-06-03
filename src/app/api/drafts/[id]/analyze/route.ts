@@ -2,13 +2,16 @@ import { NextResponse } from 'next/server'
 
 import {
   buildDraftAnalysisMessages,
+  buildDraftAnalysisValidationMessage,
   draftAnalysisSchema,
   extractStructuredObjectFromOpenAIResponse,
   getDraftAnalysisConfirmationMap,
   extractTextFromOpenAIResponse,
   formatOpenAIResponseSummary,
   getOpenAIAnalysisErrorMessage,
+  normalizeDraftAnalysisPayload,
   summarizeOpenAIResponse,
+  summarizeDraftAnalysisValidationError,
   stripJsonCodeFence,
 } from '@/lib/draft-analysis'
 import {
@@ -162,10 +165,40 @@ export async function POST(
         throw new Error('OpenAI returned invalid JSON.')
       }
 
-      const parsed = draftAnalysisSchema.safeParse(parsedJson)
+      const normalized = normalizeDraftAnalysisPayload(parsedJson)
+      const parsed = draftAnalysisSchema.safeParse(normalized.data)
 
       if (!parsed.success) {
-        throw new Error('Model returned structured output that did not match the expected schema.')
+        const validationSummary = summarizeDraftAnalysisValidationError(parsed.error, normalized.data)
+        const message = buildDraftAnalysisValidationMessage(validationSummary)
+        const safeSummary = {
+          response: responseSummary,
+          normalizationNotes: normalized.notes,
+          validation: validationSummary,
+        }
+
+        console.warn('[draft-analyze] validation failed', {
+          draftId,
+          model: analysisModel,
+          failedFields: validationSummary.failedFields,
+          issues: validationSummary.issues,
+        })
+
+        await markDraftAnalysisFailed(
+          householdId,
+          draftId,
+          analysisModel,
+          message,
+          JSON.stringify(safeSummary, null, 2)
+        )
+
+        return NextResponse.json(
+          {
+            error: message,
+            failed_fields: validationSummary.failedFields,
+          },
+          { status: 422 }
+        )
       }
 
       const analysisData = {

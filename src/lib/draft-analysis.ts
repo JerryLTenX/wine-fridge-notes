@@ -100,6 +100,23 @@ export type OpenAIResponseSummary = {
   incompleteReason: string | null
 }
 
+export type DraftAnalysisValidationIssueSummary = {
+  path: string
+  expected: string
+  received: string
+  message: string
+}
+
+export type DraftAnalysisValidationSummary = {
+  failedFields: string[]
+  issues: DraftAnalysisValidationIssueSummary[]
+}
+
+type AnalysisNormalizationResult = {
+  data: unknown
+  notes: string[]
+}
+
 export function getDraftAnalysisConfirmationMap(
   analysis: DraftAnalysis | null | undefined
 ): DraftAnalysisConfidenceMap {
@@ -156,6 +173,613 @@ export function getDraftAnalysisFormDefaults(analysis: DraftAnalysis | null | un
 
 export function stringifyDraftAnalysis(analysis: DraftAnalysis) {
   return JSON.stringify(analysis, null, 2)
+}
+
+function summarizePrimitive(value: unknown) {
+  if (value === null) {
+    return 'null'
+  }
+
+  if (value === undefined) {
+    return 'undefined'
+  }
+
+  if (typeof value === 'string') {
+    const trimmed = value.trim()
+    return trimmed ? `string(${JSON.stringify(trimmed.slice(0, 120))})` : 'string(empty)'
+  }
+
+  if (typeof value === 'number' || typeof value === 'boolean') {
+    return `${typeof value}(${JSON.stringify(value)})`
+  }
+
+  if (Array.isArray(value)) {
+    return `array(len=${value.length})`
+  }
+
+  if (typeof value === 'object') {
+    return 'object'
+  }
+
+  return typeof value
+}
+
+function cleanNullableString(value: unknown) {
+  if (value === null || value === undefined) {
+    return null
+  }
+
+  if (typeof value !== 'string') {
+    return null
+  }
+
+  const trimmed = value.trim()
+  return trimmed ? trimmed : null
+}
+
+function normalizeTextValue(value: unknown) {
+  return cleanNullableString(value)
+}
+
+function normalizeEnumValue<T extends string>(
+  value: unknown,
+  map: Record<string, T>,
+  fallback: T | null,
+  notes: string[],
+  path: string
+) {
+  const text = cleanNullableString(value)
+
+  if (!text) {
+    return fallback
+  }
+
+  const normalized = map[text.toLowerCase().replaceAll(/[.\s_-]+/g, '_')]
+
+  if (normalized) {
+    return normalized
+  }
+
+  notes.push(`${path} value ${JSON.stringify(text)} was not recognized and was left unset.`)
+  return fallback
+}
+
+function normalizeListValue(value: unknown, notes: string[], path: string) {
+  if (value === null || value === undefined) {
+    return []
+  }
+
+  if (Array.isArray(value)) {
+    return value
+      .flatMap((entry) => (typeof entry === 'string' ? entry.split(/\r?\n|,/) : []))
+      .map((entry) => entry.trim())
+      .filter(Boolean)
+  }
+
+  if (typeof value === 'string') {
+    return value
+      .split(/\r?\n|,/) 
+      .map((entry) => entry.trim())
+      .filter(Boolean)
+  }
+
+  notes.push(`${path} was not an array or string and was left empty.`)
+  return []
+}
+
+function normalizeVintageValue(value: unknown, notes: string[]) {
+  const text = cleanNullableString(value)
+
+  if (!text) {
+    return null
+  }
+
+  const compact = text.toLowerCase().replaceAll(/[\s._-]+/g, '')
+
+  if (compact === 'nv' || compact === 'nonvintage' || compact === 'n.v') {
+    notes.push('Vintage marked as non-vintage was normalized to null.')
+    return null
+  }
+
+  const match = text.match(/^(18|19|20|21)\d{2}$/)
+  if (match) {
+    const year = Number(text)
+    if (!Number.isNaN(year)) {
+      return year
+    }
+  }
+
+  notes.push(`Vintage value ${JSON.stringify(text)} was not recognized and was left unset.`)
+  return null
+}
+
+function normalizeFieldConfidence(value: unknown, fallback: (typeof analysisConfidenceValues)[number]) {
+  if (typeof value === 'string' && analysisConfidenceValues.includes(value as (typeof analysisConfidenceValues)[number])) {
+    return value as (typeof analysisConfidenceValues)[number]
+  }
+
+  return fallback
+}
+
+function normalizeAnalysisField<T>({
+  input,
+  path,
+  normalizeValue,
+  fallbackConfidence,
+  notes,
+}: {
+  input: unknown
+  path: string
+  normalizeValue: (value: unknown, notes: string[]) => T
+  fallbackConfidence: (typeof analysisConfidenceValues)[number]
+  notes: string[]
+}): DraftAnalysisField<T> {
+  const raw =
+    input && typeof input === 'object' && !Array.isArray(input) && 'value' in input
+      ? (input as Record<string, unknown>)
+      : { value: input }
+
+  const fieldNotes: string[] = []
+  const value = normalizeValue(raw.value, fieldNotes)
+  const noteValue = cleanNullableString(raw.notes)
+  const noteParts = [...fieldNotes]
+
+  if (noteValue) {
+    noteParts.push(noteValue)
+  }
+
+  const ambiguous =
+    typeof raw.ambiguous === 'boolean'
+      ? raw.ambiguous
+      : value === null || value === undefined
+
+  const confidence = normalizeFieldConfidence(raw.confidence, fallbackConfidence)
+
+  if (noteParts.length > 0) {
+    notes.push(`${path}: ${noteParts.join(' ')}`)
+  }
+
+  return {
+    value,
+    confidence,
+    notes: noteParts.length > 0 ? noteParts.join(' ') : null,
+    ambiguous,
+  }
+}
+
+function confidenceRank(confidence: (typeof analysisConfidenceValues)[number]) {
+  switch (confidence) {
+    case 'high':
+      return 3
+    case 'medium':
+      return 2
+    case 'low':
+      return 1
+    case 'unknown':
+    default:
+      return 0
+  }
+}
+
+function lowerConfidence(
+  a: (typeof analysisConfidenceValues)[number],
+  b: (typeof analysisConfidenceValues)[number]
+) {
+  return confidenceRank(a) < confidenceRank(b) ? a : b
+}
+
+const draftAnalysisTopLevelFields = new Set([
+  'producer',
+  'bottle_name',
+  'vintage',
+  'beverage_category',
+  'region_country',
+  'grape_varietal_style',
+  'value_band',
+  'drink_window_status',
+  'drink_window_note',
+  'serving_notes',
+  'food_pairings',
+  'good_for_tags',
+  'plain_english_take',
+  'import_sticker_notes',
+])
+
+function buildConfidenceSummary(
+  identity: Record<string, DraftAnalysisField<unknown>>,
+  notes: string[]
+) {
+  const values = Object.values(identity).map((field) => field.confidence)
+  const overall = values.reduce((current, next) => lowerConfidence(current, next), 'high')
+
+  return {
+    overall,
+    notes: notes.slice(0, 10),
+  }
+}
+
+function normalizeArrayField({
+  input,
+  path,
+  notes,
+  fallbackConfidence,
+}: {
+  input: unknown
+  path: string
+  notes: string[]
+  fallbackConfidence: (typeof analysisConfidenceValues)[number]
+}) {
+  return normalizeAnalysisField<string[]>({
+    input,
+    path,
+    fallbackConfidence,
+    notes,
+    normalizeValue: (value, issueNotes) => {
+      const list = normalizeListValue(value, issueNotes, path)
+      return [...new Set(list)]
+    },
+  })
+}
+
+function normalizeAnalysisContainer(value: unknown) {
+  if (!value || typeof value !== 'object') {
+    return null
+  }
+
+  const seen = new WeakSet<object>()
+
+  const visit = (input: unknown): Record<string, unknown> | null => {
+    if (!input || typeof input !== 'object') {
+      return null
+    }
+
+    if (seen.has(input as object)) {
+      return null
+    }
+
+    seen.add(input as object)
+
+    if (Array.isArray(input)) {
+      for (const entry of input) {
+        const found = visit(entry)
+        if (found) {
+          return found
+        }
+      }
+
+      return null
+    }
+
+    const node = input as Record<string, unknown>
+    const hasCoreShape =
+      'identity' in node ||
+      'details' in node ||
+      'import_sticker_notes' in node ||
+      'producer' in node ||
+      'bottle_name' in node ||
+      'vintage' in node ||
+      'beverage_category' in node
+
+    if (hasCoreShape) {
+      return node
+    }
+
+    for (const child of Object.values(node)) {
+      const found = visit(child)
+      if (found) {
+        return found
+      }
+    }
+
+    return null
+  }
+
+  return visit(value)
+}
+
+export function normalizeDraftAnalysisPayload(input: unknown): AnalysisNormalizationResult {
+  const notes: string[] = []
+  const container = normalizeAnalysisContainer(input) ?? {}
+  const source = container as Record<string, unknown>
+  const identity = (source.identity && typeof source.identity === 'object' ? source.identity : source) as Record<
+    string,
+    unknown
+  >
+  const details = (source.details && typeof source.details === 'object' ? source.details : source) as Record<
+    string,
+    unknown
+  >
+
+  const normalized: DraftAnalysis = {
+    identity: {
+      producer: normalizeAnalysisField({
+        input: identity.producer,
+        path: 'identity.producer',
+        fallbackConfidence: 'low',
+        notes,
+        normalizeValue: (value, issueNotes) => {
+          const text = normalizeTextValue(value)
+          if (!text) {
+            issueNotes.push('Producer was empty or missing.')
+            return null
+          }
+          return text
+        },
+      }),
+      bottle_name: normalizeAnalysisField({
+        input: identity.bottle_name,
+        path: 'identity.bottle_name',
+        fallbackConfidence: 'low',
+        notes,
+        normalizeValue: (value, issueNotes) => {
+          const text = normalizeTextValue(value)
+          if (!text) {
+            issueNotes.push('Bottle name was empty or missing.')
+            return null
+          }
+          return text
+        },
+      }),
+      vintage: normalizeAnalysisField({
+        input: identity.vintage,
+        path: 'identity.vintage',
+        fallbackConfidence: 'low',
+        notes,
+        normalizeValue: (value, issueNotes) => normalizeVintageValue(value, issueNotes),
+      }),
+      beverage_category: normalizeAnalysisField({
+        input: identity.beverage_category,
+        path: 'identity.beverage_category',
+        fallbackConfidence: 'low',
+        notes,
+        normalizeValue: (value, issueNotes) => {
+          const map: Record<string, (typeof beverageCategorySchema)['options'][number]> = {
+            stillwine: 'still_wine',
+            still_wine: 'still_wine',
+            redwine: 'still_wine',
+            whitewine: 'still_wine',
+            rosewine: 'still_wine',
+            wine: 'still_wine',
+            sparkling: 'sparkling_wine',
+            sparklingwine: 'sparkling_wine',
+            sparkling_wine: 'sparkling_wine',
+            champagne: 'champagne',
+            champ: 'champagne',
+            sake: 'sake',
+            beer: 'beer',
+            spirits: 'spirits',
+            spirit: 'spirits',
+            other: 'other',
+          }
+
+          const normalizedValue = normalizeEnumValue(
+            value,
+            map,
+            null,
+            issueNotes,
+            'identity.beverage_category'
+          )
+
+          if (!normalizedValue) {
+            issueNotes.push('Beverage category was missing or unrecognized.')
+          }
+
+          return normalizedValue
+        },
+      }),
+    },
+    details: {
+      region_country: normalizeAnalysisField({
+        input: details.region_country,
+        path: 'details.region_country',
+        fallbackConfidence: 'medium',
+        notes,
+        normalizeValue: (value) => normalizeTextValue(value),
+      }),
+      grape_varietal_style: normalizeAnalysisField({
+        input: details.grape_varietal_style,
+        path: 'details.grape_varietal_style',
+        fallbackConfidence: 'medium',
+        notes,
+        normalizeValue: (value) => normalizeTextValue(value),
+      }),
+      value_band: normalizeAnalysisField({
+        input: details.value_band,
+        path: 'details.value_band',
+        fallbackConfidence: 'medium',
+        notes,
+        normalizeValue: (value, issueNotes) => {
+          const map: Record<string, (typeof valueBandSchema)['options'][number]> = {
+            everyday: 'everyday',
+            daily: 'everyday',
+            budget: 'everyday',
+            affordable: 'everyday',
+            casual: 'nice_casual',
+            nicecasual: 'nice_casual',
+            nice_casual: 'nice_casual',
+            midrange: 'nice_casual',
+            nicedinnergift: 'nice_dinner_gift',
+            nice_dinner_gift: 'nice_dinner_gift',
+            gift: 'nice_dinner_gift',
+            special: 'special',
+            specialoccasion: 'special',
+            veryspecial: 'very_special',
+            very_special: 'very_special',
+            reserve: 'very_special',
+            cellar: 'very_special',
+            unknown: 'unknown',
+          }
+
+          return normalizeEnumValue(value, map, 'unknown', issueNotes, 'details.value_band')
+        },
+      }),
+      drink_window_status: normalizeAnalysisField({
+        input: details.drink_window_status,
+        path: 'details.drink_window_status',
+        fallbackConfidence: 'medium',
+        notes,
+        normalizeValue: (value, issueNotes) => {
+          const map: Record<string, (typeof drinkWindowStatusSchema)['options'][number]> = {
+            drinknow: 'drink_now',
+            drink_now: 'drink_now',
+            now: 'drink_now',
+            ready: 'drink_now',
+            drinksoon: 'drink_soon',
+            drink_soon: 'drink_soon',
+            soon: 'drink_soon',
+            hold: 'hold',
+            wait: 'hold',
+            cellar: 'hold',
+            pastpeak: 'past_peak',
+            past_peak: 'past_peak',
+            overthehill: 'past_peak',
+            unknown: 'unknown',
+          }
+
+          return normalizeEnumValue(value, map, 'unknown', issueNotes, 'details.drink_window_status')
+        },
+      }),
+      drink_window_note: normalizeAnalysisField({
+        input: details.drink_window_note,
+        path: 'details.drink_window_note',
+        fallbackConfidence: 'medium',
+        notes,
+        normalizeValue: (value) => normalizeTextValue(value),
+      }),
+      serving_notes: normalizeAnalysisField({
+        input: details.serving_notes,
+        path: 'details.serving_notes',
+        fallbackConfidence: 'medium',
+        notes,
+        normalizeValue: (value) => normalizeTextValue(value),
+      }),
+      food_pairings: normalizeArrayField({
+        input: details.food_pairings,
+        path: 'details.food_pairings',
+        fallbackConfidence: 'medium',
+        notes,
+      }),
+      good_for_tags: normalizeArrayField({
+        input: details.good_for_tags,
+        path: 'details.good_for_tags',
+        fallbackConfidence: 'medium',
+        notes,
+      }),
+      plain_english_take: normalizeAnalysisField({
+        input: details.plain_english_take,
+        path: 'details.plain_english_take',
+        fallbackConfidence: 'medium',
+        notes,
+        normalizeValue: (value) => normalizeTextValue(value),
+      }),
+    },
+    import_sticker_notes: normalizeAnalysisField({
+      input: source.import_sticker_notes,
+      path: 'import_sticker_notes',
+      fallbackConfidence: 'medium',
+      notes,
+      normalizeValue: (value) => normalizeTextValue(value),
+    }),
+    warnings: normalizeListValue(source.warnings, notes, 'warnings'),
+    confidence_summary: null as unknown as DraftAnalysis['confidence_summary'],
+    needs_confirmation: null as unknown as DraftAnalysis['needs_confirmation'],
+  }
+
+  normalized.confidence_summary = buildConfidenceSummary(normalized.identity, notes)
+  normalized.needs_confirmation = {
+    producer: needsConfirmation(normalized.identity.producer),
+    bottle_name: needsConfirmation(normalized.identity.bottle_name),
+    vintage: needsConfirmation(normalized.identity.vintage),
+    beverage_category: needsConfirmation(normalized.identity.beverage_category),
+  }
+
+  return { data: normalized, notes }
+}
+
+function topLevelFieldFromPath(path: Array<string | number>) {
+  for (const segment of path) {
+    if (typeof segment === 'string' && draftAnalysisTopLevelFields.has(segment)) {
+      return segment
+    }
+  }
+
+  return path
+    .filter((segment): segment is string => typeof segment === 'string')
+    .join('.')
+}
+
+function describeExpectedFromIssue(issue: z.ZodIssue) {
+  switch (issue.code) {
+    case z.ZodIssueCode.invalid_type:
+      return `${issue.expected}${issue.expected === 'array' ? ' of strings' : ''}`
+    case z.ZodIssueCode.invalid_enum_value:
+      return `one of ${(issue.options ?? []).join(', ')}`
+    case z.ZodIssueCode.too_small:
+      return issue.type === 'array' ? 'a non-empty array' : `at least ${issue.minimum}`
+    case z.ZodIssueCode.too_big:
+      return `no more than ${issue.maximum}`
+    case z.ZodIssueCode.invalid_string:
+      return typeof issue.validation === 'string' ? issue.validation : JSON.stringify(issue.validation)
+    default:
+      return issue.code
+  }
+}
+
+export function summarizeDraftAnalysisValidationError(
+  error: z.ZodError,
+  candidate: unknown
+): DraftAnalysisValidationSummary {
+  const issues = error.issues.map((issue) => {
+    const path = issue.path.join('.')
+    const field = topLevelFieldFromPath(issue.path)
+    const received = summarizePrimitive(getValueAtPath(candidate, issue.path))
+
+    return {
+      path: field || path,
+      expected: describeExpectedFromIssue(issue),
+      received,
+      message: issue.message,
+    }
+  })
+
+  const failedFields = [...new Set(error.issues.map((issue) => topLevelFieldFromPath(issue.path)).filter(Boolean))]
+  return { failedFields, issues }
+}
+
+export function formatDraftAnalysisValidationSummary(summary: DraftAnalysisValidationSummary) {
+  return JSON.stringify(summary, null, 2)
+}
+
+export function buildDraftAnalysisValidationMessage(summary: DraftAnalysisValidationSummary) {
+  const failedFields = summary.failedFields.length > 0 ? summary.failedFields.join(', ') : 'unknown fields'
+  return `Model output did not match the expected schema. Failed fields: ${failedFields}. Please retry or switch to manual entry.`
+}
+
+function getValueAtPath(value: unknown, path: Array<string | number>) {
+  let current: unknown = value
+
+  for (const segment of path) {
+    if (current === null || current === undefined) {
+      return current
+    }
+
+    if (typeof segment === 'number') {
+      if (!Array.isArray(current)) {
+        return undefined
+      }
+
+      current = current[segment]
+      continue
+    }
+
+    if (typeof current !== 'object') {
+      return undefined
+    }
+
+    current = (current as Record<string, unknown>)[segment]
+  }
+
+  return current
 }
 
 export function extractTextFromOpenAIResponse(payload: unknown) {
@@ -437,12 +1061,14 @@ export function buildDraftAnalysisMessages({
     'You are extracting a private household wine bottle from photos.',
     'Return one JSON object only. No markdown, no code fences, no commentary.',
     'Be conservative and do not invent details.',
-    'The bottle identity fields are producer, bottle_name, vintage, and beverage_category.',
-    'If a critical identity field is uncertain or ambiguous, include that in needs_confirmation.',
+    'Use this exact shape: { identity: { producer: { value, confidence, notes, ambiguous }, bottle_name: { value, confidence, notes, ambiguous }, vintage: { value, confidence, notes, ambiguous }, beverage_category: { value, confidence, notes, ambiguous } }, details: { region_country: { value, confidence, notes, ambiguous }, grape_varietal_style: { value, confidence, notes, ambiguous }, value_band: { value, confidence, notes, ambiguous }, drink_window_status: { value, confidence, notes, ambiguous }, drink_window_note: { value, confidence, notes, ambiguous }, serving_notes: { value, confidence, notes, ambiguous }, food_pairings: { value, confidence, notes, ambiguous }, good_for_tags: { value, confidence, notes, ambiguous }, plain_english_take: { value, confidence, notes, ambiguous } }, import_sticker_notes: { value, confidence, notes, ambiguous }, warnings: [], confidence_summary: { overall, notes: [] }, needs_confirmation: { producer, bottle_name, vintage, beverage_category } }.',
+    'For every field wrapper, set confidence to one of: high, medium, low, unknown.',
+    'If a critical identity field is uncertain or ambiguous, set needs_confirmation for that field to true.',
     'Use beverage_category from: still_wine, sparkling_wine, champagne, sake, beer, spirits, other.',
     'Use value_band from: everyday, nice_casual, nice_dinner_gift, special, very_special, unknown.',
     'Use drink_window_status from: drink_now, drink_soon, hold, past_peak, unknown.',
-    'For food_pairings and good_for_tags, return arrays of short strings.',
+    'For food_pairings and good_for_tags, return JSON arrays of short strings, not comma-separated strings.',
+    'If the bottle is non-vintage, set vintage.value to null and note that it is NV or non-vintage.',
     'For import_sticker_notes, summarize useful import sticker context if present.',
     'Warnings should explain uncertainty, label damage, or other caveats.',
   ].join(' ')
