@@ -3,6 +3,7 @@
 import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
+import { isRedirectError } from 'next/dist/client/components/redirect-error'
 
 import {
   bottleProfileCreateSchema,
@@ -95,6 +96,10 @@ export async function createBottleAction(
     revalidatePath(`/bottles/${bottleId}`)
     redirect(`/bottles/${bottleId}`)
   } catch (error) {
+    if (isRedirectError(error)) {
+      throw error
+    }
+
     return asState(
       error instanceof Error ? error.message : 'Unable to save this bottle right now.'
     )
@@ -124,6 +129,10 @@ export async function updateBottleAction(
     revalidatePath(`/bottles/${bottleId}`)
     redirect(`/bottles/${bottleId}`)
   } catch (error) {
+    if (isRedirectError(error)) {
+      throw error
+    }
+
     return asState(
       error instanceof Error ? error.message : 'Unable to update this bottle right now.'
     )
@@ -153,6 +162,10 @@ export async function createLotAction(
     revalidatePath(`/bottles/${bottleId}`)
     redirect(`/bottles/${bottleId}`)
   } catch (error) {
+    if (isRedirectError(error)) {
+      throw error
+    }
+
     return asState(error instanceof Error ? error.message : 'Unable to add this lot right now.')
   }
 }
@@ -182,6 +195,10 @@ export async function updateLotAction(
     revalidatePath(`/bottles/${bottleId}`)
     redirect(`/bottles/${bottleId}`)
   } catch (error) {
+    if (isRedirectError(error)) {
+      throw error
+    }
+
     return asState(error instanceof Error ? error.message : 'Unable to update this lot right now.')
   }
 }

@@ -224,7 +224,6 @@ export function BottlePhotoUploadForm({
             ref={fileInputRef}
             type="file"
             accept="image/*"
-            capture="environment"
             className="hidden"
             onChange={(event) => handleFileChange(event.target.files?.[0] ?? null)}
           />
