@@ -33,12 +33,12 @@ export function PhotoGallery({
 
   if (variant === 'strip') {
     return (
-      <div className="overflow-x-auto pb-2">
-        <div className="flex gap-3 snap-x snap-mandatory">
+      <div className="overflow-x-auto pb-1">
+        <div className="flex gap-2.5 snap-x snap-mandatory">
           {photos.map((photo, index) => (
             <article
               key={photo.id}
-              className="relative min-w-[13rem] max-w-[13rem] snap-start overflow-hidden rounded-[1.35rem] border border-slate-800/80 bg-slate-950/70 sm:min-w-[15rem] sm:max-w-[15rem]"
+              className="relative min-w-[11rem] max-w-[11rem] snap-start overflow-hidden rounded-[1.25rem] border border-slate-800/80 bg-slate-950/70 sm:min-w-[12.5rem] sm:max-w-[12.5rem]"
             >
               <div className="aspect-[4/5]">
                 <PhotoFrame
