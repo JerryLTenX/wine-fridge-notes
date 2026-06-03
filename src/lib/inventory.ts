@@ -17,6 +17,23 @@ export const beverageCategoryValues = [
   'other',
 ] as const
 
+export const valueBandValues = [
+  'everyday',
+  'nice_casual',
+  'nice_dinner_gift',
+  'special',
+  'very_special',
+  'unknown',
+] as const
+
+export const drinkWindowStatusValues = [
+  'drink_now',
+  'drink_soon',
+  'hold',
+  'past_peak',
+  'unknown',
+] as const
+
 export const zoneValues = ['upper', 'lower'] as const
 export const shelfPositionValues = ['left', 'center', 'right'] as const
 export const sourceTypeValues = [
@@ -36,6 +53,8 @@ export const giftSafetyValues = [
 export { photoRoleValues }
 
 export const beverageCategorySchema = z.enum(beverageCategoryValues)
+export const valueBandSchema = z.enum(valueBandValues)
+export const drinkWindowStatusSchema = z.enum(drinkWindowStatusValues)
 export const zoneSchema = z.enum(zoneValues)
 export const shelfPositionSchema = z.enum(shelfPositionValues)
 export const sourceTypeSchema = z.enum(sourceTypeValues)
@@ -154,6 +173,13 @@ export type BottleProfileRecord = {
   bottle_name: string
   vintage: number | null
   beverage_category: (typeof beverageCategoryValues)[number]
+  value_band: (typeof valueBandValues)[number] | null
+  drink_window_status: (typeof drinkWindowStatusValues)[number] | null
+  drink_window_note: string | null
+  serving_notes: string | null
+  food_pairings: string[] | null
+  good_for_tags: string[] | null
+  plain_english_take: string | null
   region_country: string | null
   grape_varietal_style: string | null
   favorite: boolean
@@ -457,6 +483,13 @@ export async function createBottleProfileWithFirstLot(
       bottle_name: profileInput.bottle_name,
       vintage: profileInput.vintage ?? null,
       beverage_category: profileInput.beverage_category,
+      value_band: null,
+      drink_window_status: null,
+      drink_window_note: null,
+      serving_notes: null,
+      food_pairings: null,
+      good_for_tags: null,
+      plain_english_take: null,
       region_country: normalizeString(profileInput.region_country),
       grape_varietal_style: normalizeString(profileInput.grape_varietal_style),
       favorite: profileInput.favorite ?? false,
@@ -511,6 +544,7 @@ export async function updateBottleProfile(
       bottle_name: profileInput.bottle_name,
       vintage: profileInput.vintage ?? null,
       beverage_category: profileInput.beverage_category,
+      // Keep interpretive fields untouched here; they are populated through the Phase 3 review flow.
       region_country: normalizeString(profileInput.region_country),
       grape_varietal_style: normalizeString(profileInput.grape_varietal_style),
       favorite: profileInput.favorite ?? false,

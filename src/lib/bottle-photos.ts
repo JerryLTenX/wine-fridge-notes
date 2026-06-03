@@ -4,7 +4,7 @@ import { z } from 'zod'
 
 import { getSupabaseServerClient } from '@/lib/supabase/server'
 
-export const photoRoleValues = ['front_label', 'back_label', 'other'] as const
+export const photoRoleValues = ['front_label', 'back_label', 'import_sticker', 'other'] as const
 
 export const photoRoleSchema = z.enum(photoRoleValues)
 
