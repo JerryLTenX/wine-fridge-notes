@@ -1,0 +1,30 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+}
+
+html {
+  background:
+    radial-gradient(circle at top, rgba(251, 191, 36, 0.16), transparent 30%),
+    radial-gradient(circle at 20% 20%, rgba(56, 189, 248, 0.12), transparent 22%),
+    linear-gradient(180deg, #020617 0%, #0f172a 100%);
+}
+
+body {
+  min-height: 100vh;
+  background: transparent;
+  color: rgb(226 232 240);
+}
+
+* {
+  border-color: rgba(148, 163, 184, 0.22);
+}
+
+::selection {
+  background: rgba(251, 191, 36, 0.3);
+  color: rgb(255 255 255);
+}
+
