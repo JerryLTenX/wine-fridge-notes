@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 
 import { deleteBottleAction, deleteLotAction } from '@/app/(protected)/inventory-actions'
+import { PhotoGallery } from '@/components/photo-gallery'
 import { buildLocationLabel, displayVintage, type InventoryLotRecord } from '@/lib/inventory'
 import { getBottleDetail } from '@/lib/inventory'
 import { requireHouseholdId } from '@/lib/household'
@@ -117,8 +118,8 @@ export default async function BottleDetailPage({
             <p className="text-xl text-slate-300">{bottle.bottle_name}</p>
             <p className="text-sm text-slate-400">
               {displayVintage(bottle.vintage)}
-              {bottle.region_country ? ` · ${bottle.region_country}` : ''}
-              {bottle.grape_varietal_style ? ` · ${bottle.grape_varietal_style}` : ''}
+              {bottle.region_country ? ` - ${bottle.region_country}` : ''}
+              {bottle.grape_varietal_style ? ` - ${bottle.grape_varietal_style}` : ''}
             </p>
             <p className="max-w-3xl text-sm leading-6 text-slate-300">
               {bottle.notes ?? 'No bottle notes yet.'}
@@ -152,6 +153,12 @@ export default async function BottleDetailPage({
           >
             Add lot
           </Link>
+          <Link
+            href={`/bottles/${bottle.id}/photos`}
+            className="inline-flex min-h-11 items-center justify-center rounded-full border border-slate-700 bg-slate-950 px-5 text-sm font-medium text-slate-100 transition hover:border-amber-300/40 hover:text-amber-200"
+          >
+            Manage photos
+          </Link>
           <form action={deleteBottleAction}>
             <input type="hidden" name="bottle_id" value={bottle.id} />
             <button
@@ -167,12 +174,30 @@ export default async function BottleDetailPage({
       <section className="space-y-4 rounded-[2rem] border border-slate-800/80 bg-slate-950/70 p-6">
         <div className="space-y-1">
           <p className="text-sm font-semibold uppercase tracking-[0.24em] text-amber-300/80">
+            Photos
+          </p>
+          <h2 className="text-2xl font-semibold text-slate-50">Bottle photos</h2>
+          <p className="text-sm leading-6 text-slate-400">
+            Cover photos come from the front label first, then the first active photo. Remove any mistaken upload from the manage screen.
+          </p>
+        </div>
+
+        <PhotoGallery
+          bottleId={bottle.id}
+          photos={bottle.photos}
+          returnTo={`/bottles/${bottle.id}`}
+          showActions
+        />
+      </section>
+
+      <section className="space-y-4 rounded-[2rem] border border-slate-800/80 bg-slate-950/70 p-6">
+        <div className="space-y-1">
+          <p className="text-sm font-semibold uppercase tracking-[0.24em] text-amber-300/80">
             Lots
           </p>
           <h2 className="text-2xl font-semibold text-slate-50">Lot-level provenance</h2>
           <p className="text-sm leading-6 text-slate-400">
-            Each lot keeps its own quantity, location, and social context so
-            gifts and purchases stay distinct.
+            Each lot keeps its own quantity, location, and social context so gifts and purchases stay distinct.
           </p>
         </div>
 

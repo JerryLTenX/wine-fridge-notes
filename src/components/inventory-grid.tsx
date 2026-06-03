@@ -1,12 +1,25 @@
 import Link from 'next/link'
 
+import { PhotoFrame } from '@/components/photo-frame'
 import { buildLocationLabel, displayVintage, type BottleSummary } from '@/lib/inventory'
 
 function BottleCard({ bottle }: { bottle: BottleSummary }) {
   const primaryLot = bottle.lots[0]
+  const coverLabel = bottle.cover_photo ? bottle.cover_photo.photo_role.replaceAll('_', ' ') : 'Bottle photo'
 
   return (
     <article className="group flex h-full flex-col rounded-[1.75rem] border border-slate-800/80 bg-slate-950/70 p-5 shadow-soft transition hover:-translate-y-0.5 hover:border-amber-300/30">
+      <div className="mb-4 overflow-hidden rounded-[1.4rem] border border-slate-800 bg-slate-900/70">
+        <div className="aspect-[4/3]">
+          <PhotoFrame
+            src={bottle.cover_photo?.signed_url ?? null}
+            alt={`${bottle.producer} ${bottle.bottle_name} cover photo`}
+            label={coverLabel}
+            className="rounded-[1.4rem]"
+          />
+        </div>
+      </div>
+
       <div className="flex items-start justify-between gap-4">
         <div className="space-y-2">
           <p className="text-xs font-semibold uppercase tracking-[0.22em] text-amber-300/80">
@@ -37,6 +50,13 @@ function BottleCard({ bottle }: { bottle: BottleSummary }) {
           <p className="mt-1 font-medium text-slate-100">
             {bottle.active_quantity} bottle{bottle.active_quantity === 1 ? '' : 's'} across {bottle.active_lot_count}{' '}
             lot{bottle.active_lot_count === 1 ? '' : 's'}
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-slate-800 bg-slate-950/60 px-4 py-3">
+          <p className="text-xs uppercase tracking-[0.18em] text-slate-500">Photos</p>
+          <p className="mt-1 font-medium text-slate-100">
+            {bottle.photo_count} active photo{bottle.photo_count === 1 ? '' : 's'}
           </p>
         </div>
 

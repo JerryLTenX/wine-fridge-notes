@@ -12,6 +12,7 @@ import {
   inventoryLotCreateSchema,
   inventoryLotUpdateSchema,
   softDeleteBottleProfile,
+  softDeleteBottlePhoto,
   softDeleteInventoryLot,
   updateBottleProfile,
   updateInventoryLot,
@@ -211,4 +212,21 @@ export async function deleteLotAction(formData: FormData) {
   revalidatePath('/')
   revalidatePath(`/bottles/${bottleId}`)
   redirect(`/bottles/${bottleId}`)
+}
+
+export async function deletePhotoAction(formData: FormData) {
+  const householdId = await requireHouseholdId()
+  const bottleId = String(formData.get('bottle_id') ?? '')
+  const photoId = String(formData.get('photo_id') ?? '')
+  const returnTo = String(formData.get('return_to') ?? `/bottles/${bottleId}`)
+
+  if (!bottleId || !photoId) {
+    return
+  }
+
+  await softDeleteBottlePhoto(householdId, bottleId, photoId)
+  revalidatePath('/')
+  revalidatePath(`/bottles/${bottleId}`)
+  revalidatePath(`/bottles/${bottleId}/photos`)
+  redirect(returnTo)
 }

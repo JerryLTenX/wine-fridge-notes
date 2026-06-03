@@ -1,5 +1,10 @@
 import { z } from 'zod'
 
+import {
+  getBottlePhotoReadUrl,
+  type PhotoRole,
+  photoRoleValues,
+} from '@/lib/bottle-photos'
 import { getSupabaseServerClient } from '@/lib/supabase/server'
 
 export const beverageCategoryValues = [
@@ -27,6 +32,8 @@ export const giftSafetyValues = [
   'do_not_gift',
   'unknown',
 ] as const
+
+export { photoRoleValues }
 
 export const beverageCategorySchema = z.enum(beverageCategoryValues)
 export const zoneSchema = z.enum(zoneValues)
@@ -181,7 +188,7 @@ export type BottlePhotoRecord = {
   id: string
   household_id: string
   bottle_profile_id: string
-  photo_role: 'front_label' | 'back_label' | 'other'
+  photo_role: PhotoRole
   storage_path: string
   mime_type: string
   byte_size: number | null
@@ -194,17 +201,24 @@ export type BottlePhotoRecord = {
   deleted_at: string | null
 }
 
+export type BottlePhotoView = BottlePhotoRecord & {
+  signed_url: string | null
+}
+
 export type BottleSummary = BottleProfileRecord & {
   active_quantity: number
   active_lot_count: number
   lots: InventoryLotRecord[]
+  photo_count: number
+  cover_photo: BottlePhotoView | null
 }
 
 export type BottleDetail = BottleProfileRecord & {
   active_quantity: number
   active_lot_count: number
   lots: InventoryLotRecord[]
-  photos: BottlePhotoRecord[]
+  photos: BottlePhotoView[]
+  cover_photo: BottlePhotoView | null
 }
 
 export function normalizeOptionalText(value: FormDataEntryValue | null) {
@@ -219,11 +233,13 @@ export function displayVintage(vintage: number | null) {
   return vintage ? `${vintage}` : 'Vintage unknown'
 }
 
-export function buildLocationLabel(lot: Pick<InventoryLotRecord, 'zone' | 'shelf' | 'position' | 'location_note'>) {
+export function buildLocationLabel(
+  lot: Pick<InventoryLotRecord, 'zone' | 'shelf' | 'position' | 'location_note'>
+) {
   const zoneLabel = lot.zone === 'upper' ? 'Upper' : 'Lower'
   const shelfLabel = lot.shelf.trim()
   const positionLabel = lot.position ? `, ${lot.position}` : ''
-  const noteLabel = lot.location_note ? ` · ${lot.location_note}` : ''
+  const noteLabel = lot.location_note ? ` - ${lot.location_note}` : ''
 
   return `${zoneLabel} shelf ${shelfLabel}${positionLabel}${noteLabel}`
 }
@@ -240,10 +256,33 @@ function mapPhoto(row: BottlePhotoRecord): BottlePhotoRecord {
   return row
 }
 
+function sortPhotosByPriority(photos: BottlePhotoRecord[]) {
+  return [...photos].sort((left, right) => {
+    if (left.sort_order !== right.sort_order) {
+      return left.sort_order - right.sort_order
+    }
+
+    return left.created_at.localeCompare(right.created_at)
+  })
+}
+
+function chooseCoverPhoto(photos: BottlePhotoRecord[]) {
+  const orderedPhotos = sortPhotosByPriority(photos)
+
+  return orderedPhotos.find((photo) => photo.photo_role === 'front_label') ?? orderedPhotos[0] ?? null
+}
+
+async function hydratePhotoView(photo: BottlePhotoRecord): Promise<BottlePhotoView> {
+  return {
+    ...photo,
+    signed_url: await getBottlePhotoReadUrl(photo.storage_path),
+  }
+}
+
 export async function getBottleSummaries(householdId: string): Promise<BottleSummary[]> {
   const supabase = getSupabaseServerClient()
 
-  const [profilesResult, lotsResult] = await Promise.all([
+  const [profilesResult, lotsResult, photosResult] = await Promise.all([
     supabase
       .from('bottle_profiles')
       .select('*')
@@ -260,6 +299,13 @@ export async function getBottleSummaries(householdId: string): Promise<BottleSum
       .order('shelf', { ascending: true })
       .order('position', { ascending: true, nullsFirst: false })
       .order('created_at', { ascending: true }),
+    supabase
+      .from('bottle_photos')
+      .select('*')
+      .eq('household_id', householdId)
+      .is('deleted_at', null)
+      .order('sort_order', { ascending: true })
+      .order('created_at', { ascending: true }),
   ])
 
   if (profilesResult.error) {
@@ -270,7 +316,12 @@ export async function getBottleSummaries(householdId: string): Promise<BottleSum
     throw new Error(`Failed to load inventory lots: ${lotsResult.error.message}`)
   }
 
+  if (photosResult.error) {
+    throw new Error(`Failed to load bottle photos: ${photosResult.error.message}`)
+  }
+
   const lotsByProfile = new Map<string, InventoryLotRecord[]>()
+  const photosByProfile = new Map<string, BottlePhotoRecord[]>()
 
   for (const row of lotsResult.data ?? []) {
     const lot = mapLot(row as InventoryLotRecord)
@@ -279,20 +330,36 @@ export async function getBottleSummaries(householdId: string): Promise<BottleSum
     lotsByProfile.set(lot.bottle_profile_id, existing)
   }
 
-  return (profilesResult.data ?? []).map((row) => {
-    const profile = mapBottleProfile(row as BottleProfileRecord)
-    const lots = lotsByProfile.get(profile.id) ?? []
+  for (const row of photosResult.data ?? []) {
+    const photo = mapPhoto(row as BottlePhotoRecord)
+    const existing = photosByProfile.get(photo.bottle_profile_id) ?? []
+    existing.push(photo)
+    photosByProfile.set(photo.bottle_profile_id, existing)
+  }
 
-    return {
-      ...profile,
-      active_quantity: lots.reduce((sum, lot) => sum + lot.quantity, 0),
-      active_lot_count: lots.length,
-      lots,
-    }
-  })
+  return await Promise.all(
+    (profilesResult.data ?? []).map(async (row) => {
+      const profile = mapBottleProfile(row as BottleProfileRecord)
+      const lots = lotsByProfile.get(profile.id) ?? []
+      const photos = sortPhotosByPriority(photosByProfile.get(profile.id) ?? [])
+      const coverPhoto = photos.length > 0 ? await hydratePhotoView(chooseCoverPhoto(photos)!) : null
+
+      return {
+        ...profile,
+        active_quantity: lots.reduce((sum, lot) => sum + lot.quantity, 0),
+        active_lot_count: lots.length,
+        lots,
+        photo_count: photos.length,
+        cover_photo: coverPhoto,
+      }
+    })
+  )
 }
 
-export async function getBottleDetail(householdId: string, bottleId: string): Promise<BottleDetail | null> {
+export async function getBottleDetail(
+  householdId: string,
+  bottleId: string
+): Promise<BottleDetail | null> {
   const supabase = getSupabaseServerClient()
 
   const [profileResult, lotsResult, photosResult] = await Promise.all([
@@ -340,14 +407,20 @@ export async function getBottleDetail(householdId: string, bottleId: string): Pr
   }
 
   const lots = (lotsResult.data ?? []).map((row) => mapLot(row as InventoryLotRecord))
-  const photos = (photosResult.data ?? []).map((row) => mapPhoto(row as BottlePhotoRecord))
+  const photoViews = await Promise.all(
+    sortPhotosByPriority((photosResult.data ?? []).map((row) => mapPhoto(row as BottlePhotoRecord))).map(
+      async (photo) => hydratePhotoView(photo)
+    )
+  )
 
   return {
     ...mapBottleProfile(profileResult.data as BottleProfileRecord),
     active_quantity: lots.reduce((sum, lot) => sum + lot.quantity, 0),
     active_lot_count: lots.length,
     lots,
-    photos,
+    photos: photoViews,
+    cover_photo:
+      photoViews.find((photo) => photo.photo_role === 'front_label') ?? photoViews[0] ?? null,
   }
 }
 
@@ -563,6 +636,26 @@ export async function softDeleteInventoryLot(householdId: string, lotId: string)
 
   if (error) {
     throw new Error(`Failed to delete lot: ${error.message}`)
+  }
+}
+
+export async function softDeleteBottlePhoto(
+  householdId: string,
+  bottleId: string,
+  photoId: string
+) {
+  const supabase = getSupabaseServerClient()
+
+  const { error } = await supabase
+    .from('bottle_photos')
+    .update({ deleted_at: new Date().toISOString() })
+    .eq('id', photoId)
+    .eq('household_id', householdId)
+    .eq('bottle_profile_id', bottleId)
+    .is('deleted_at', null)
+
+  if (error) {
+    throw new Error(`Failed to delete photo: ${error.message}`)
   }
 }
 
