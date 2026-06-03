@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { redirect } from 'next/navigation'
 
 import { DraftDiscardButton } from '@/components/draft-discard-button'
 import { DraftPhotoGallery } from '@/components/draft-photo-gallery'
@@ -68,6 +69,10 @@ export default async function AddByPhotoPage({
         </div>
       </div>
     )
+  }
+
+  if (draft.saved_bottle_profile_id) {
+    redirect(`/bottles/${draft.saved_bottle_profile_id}`)
   }
 
   return (

@@ -1,7 +1,11 @@
 import Link from 'next/link'
+import { redirect } from 'next/navigation'
 
+import { DraftAnalyzeButton } from '@/components/draft-analyze-button'
 import { DraftDiscardButton } from '@/components/draft-discard-button'
 import { DraftPhotoGallery } from '@/components/draft-photo-gallery'
+import { DraftReviewForm } from '@/components/draft-review-form'
+import { draftAnalysisSchema, getDraftAnalysisFormDefaults } from '@/lib/draft-analysis'
 import { getDraftDetail } from '@/lib/drafts'
 import { requireHouseholdId } from '@/lib/household'
 
@@ -43,6 +47,13 @@ export default async function DraftReviewPage({
     )
   }
 
+  if (draft.saved_bottle_profile_id) {
+    redirect(`/bottles/${draft.saved_bottle_profile_id}`)
+  }
+
+  const analysisResult = draft.analysis_json ? draftAnalysisSchema.safeParse(draft.analysis_json) : null
+  const analysis = analysisResult?.success ? analysisResult.data : null
+
   return (
     <div className="space-y-6 pb-8">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
@@ -54,7 +65,7 @@ export default async function DraftReviewPage({
             Photo draft checkpoint
           </h1>
           <p className="max-w-2xl text-sm leading-6 text-slate-400">
-            This is the private review shell. Analysis and save will come in the next commit, after the front label is ready.
+            Analyze first, then confirm or edit the extracted bottle details before saving into inventory.
           </p>
         </div>
 
@@ -85,18 +96,31 @@ export default async function DraftReviewPage({
           </span>
           {draft.has_front_label ? (
             <span className="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-3 py-1 text-xs font-medium text-emerald-200">
-              Ready for analysis next
+              Front label uploaded
             </span>
           ) : (
             <span className="rounded-full border border-amber-400/30 bg-amber-400/10 px-3 py-1 text-xs font-medium text-amber-200">
               Front label still needed
             </span>
           )}
+          {draft.analysis_error ? (
+            <span className="rounded-full border border-rose-400/30 bg-rose-400/10 px-3 py-1 text-xs font-medium text-rose-200">
+              Analysis retry needed
+            </span>
+          ) : null}
         </div>
 
         <p className="text-sm leading-6 text-slate-400">
-          The draft is still private and not part of inventory. In the next commit, this screen will show extracted fields and review controls.
+          The draft is still private and not part of inventory. You can retry Analyze any time after the front label is uploaded.
         </p>
+
+        {draft.analysis_error ? (
+          <div className="rounded-2xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-100">
+            {draft.analysis_error}
+          </div>
+        ) : null}
+
+        <DraftAnalyzeButton draftId={draft.id} hasFrontLabel={draft.has_front_label} />
       </section>
 
       <section className="space-y-3 rounded-[1.5rem] border border-slate-800/80 bg-slate-950/70 p-5">
@@ -110,11 +134,28 @@ export default async function DraftReviewPage({
         </div>
 
         <p className="text-sm leading-6 text-slate-400">
-          Review the private images that will feed the later AI extraction step.
+          Review the private images that will feed the analysis step.
         </p>
 
         <DraftPhotoGallery photos={draft.photos} variant="strip" />
       </section>
+
+      {analysis ? (
+        <DraftReviewForm
+          draftId={draft.id}
+          analysis={analysis}
+          defaults={getDraftAnalysisFormDefaults(analysis)}
+        />
+      ) : (
+        <section className="space-y-3 rounded-[1.5rem] border border-slate-800/80 bg-slate-950/70 p-5">
+          <div className="space-y-1">
+            <h2 className="text-lg font-semibold text-slate-50">Review form</h2>
+            <p className="text-sm leading-6 text-slate-400">
+              Run Analyze first. Once the model returns structured output, the editable review form will appear here.
+            </p>
+          </div>
+        </section>
+      )}
     </div>
   )
 }

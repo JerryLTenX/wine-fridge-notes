@@ -407,3 +407,89 @@ export async function softDeleteDraft(
     throw new Error(`Failed to delete draft: ${error.message}`)
   }
 }
+
+export async function markDraftAnalysisRunning(
+  householdId: string,
+  draftId: string,
+  analysisModel: string
+) {
+  const supabase = getSupabaseServerClient()
+  const timestamp = new Date().toISOString()
+
+  const { error } = await supabase
+    .from('drafts')
+    .update({
+      status: 'analyzing',
+      analysis_model: analysisModel,
+      analysis_error: null,
+      analysis_requested_at: timestamp,
+      analysis_completed_at: null,
+      updated_at: timestamp,
+    })
+    .eq('household_id', householdId)
+    .eq('id', draftId)
+    .is('deleted_at', null)
+
+  if (error) {
+    throw new Error(`Failed to start draft analysis: ${error.message}`)
+  }
+}
+
+export async function markDraftAnalysisSucceeded(
+  householdId: string,
+  draftId: string,
+  analysisModel: string,
+  analysisJson: Record<string, unknown>,
+  rawText: string | null
+) {
+  const supabase = getSupabaseServerClient()
+  const timestamp = new Date().toISOString()
+
+  const { error } = await supabase
+    .from('drafts')
+    .update({
+      status: 'needs_review',
+      analysis_model: analysisModel,
+      analysis_json: analysisJson,
+      analysis_raw_text: rawText,
+      analysis_error: null,
+      analysis_completed_at: timestamp,
+      updated_at: timestamp,
+    })
+    .eq('household_id', householdId)
+    .eq('id', draftId)
+    .is('deleted_at', null)
+
+  if (error) {
+    throw new Error(`Failed to store draft analysis: ${error.message}`)
+  }
+}
+
+export async function markDraftAnalysisFailed(
+  householdId: string,
+  draftId: string,
+  analysisModel: string | null,
+  errorMessage: string,
+  rawText: string | null = null
+) {
+  const supabase = getSupabaseServerClient()
+  const timestamp = new Date().toISOString()
+
+  const { error } = await supabase
+    .from('drafts')
+    .update({
+      status: 'failed',
+      analysis_model: analysisModel,
+      analysis_error: errorMessage,
+      analysis_raw_text: rawText,
+      analysis_completed_at: timestamp,
+      updated_at: timestamp,
+    })
+    .eq('household_id', householdId)
+    .eq('id', draftId)
+    .is('deleted_at', null)
+
+  if (error) {
+    throw new Error(`Failed to record draft analysis failure: ${error.message}`)
+  }
+}
