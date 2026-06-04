@@ -173,6 +173,16 @@ export const bottleProfileUpdateSchema = bottleProfileCreateSchema.extend({
   plain_english_take: optionalTrimmedText(2000),
 })
 
+export const bottleGuidanceUpdateSchema = z.object({
+  value_band: optionalEnumValue(valueBandSchema),
+  drink_window_status: optionalEnumValue(drinkWindowStatusSchema),
+  drink_window_note: optionalTrimmedText(2000),
+  serving_notes: optionalTrimmedText(2000),
+  food_pairings: textListSchema(120),
+  good_for_tags: textListSchema(120),
+  plain_english_take: optionalTrimmedText(2000),
+})
+
 export const inventoryLotCreateSchema = z.object({
   quantity: z.coerce
     .number()
@@ -211,6 +221,7 @@ export const inventoryLotUpdateSchema = z.object({
 
 export type BottleProfileFormValues = z.infer<typeof bottleProfileCreateSchema>
 export type BottleProfileUpdateFormValues = z.infer<typeof bottleProfileUpdateSchema>
+export type BottleGuidanceUpdateValues = z.infer<typeof bottleGuidanceUpdateSchema>
 export type InventoryLotFormValues = z.infer<typeof inventoryLotCreateSchema>
 
 export type BottleProfileRecord = {
@@ -619,6 +630,33 @@ export async function updateBottleProfile(
 
   if (error) {
     throw new Error(`Failed to update bottle profile: ${error.message}`)
+  }
+}
+
+export async function updateBottleGuidanceFields(
+  householdId: string,
+  bottleId: string,
+  guidanceInput: BottleGuidanceUpdateValues
+) {
+  const supabase = getSupabaseServerClient()
+
+  const { error } = await supabase
+    .from('bottle_profiles')
+    .update({
+      value_band: guidanceInput.value_band ?? null,
+      drink_window_status: guidanceInput.drink_window_status ?? null,
+      drink_window_note: normalizeString(guidanceInput.drink_window_note),
+      serving_notes: normalizeString(guidanceInput.serving_notes),
+      food_pairings: normalizeTextList(guidanceInput.food_pairings),
+      good_for_tags: normalizeTextList(guidanceInput.good_for_tags),
+      plain_english_take: normalizeString(guidanceInput.plain_english_take),
+    })
+    .eq('id', bottleId)
+    .eq('household_id', householdId)
+    .is('deleted_at', null)
+
+  if (error) {
+    throw new Error(`Failed to update bottle guidance: ${error.message}`)
   }
 }
 

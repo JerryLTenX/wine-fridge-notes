@@ -298,6 +298,12 @@ export default async function BottleDetailPage({
           >
             Photos
           </Link>
+          <Link
+            href={`/bottles/${bottle.id}/improve`}
+            className="inline-flex min-h-10 items-center justify-center rounded-full border border-amber-300/30 bg-amber-300/10 px-4 text-sm font-medium text-amber-100 transition hover:bg-amber-300/20 hover:text-amber-50"
+          >
+            Improve with AI
+          </Link>
           <form action={deleteBottleAction}>
             <input type="hidden" name="bottle_id" value={bottle.id} />
             <button
