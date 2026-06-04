@@ -16,10 +16,10 @@ function NavButton({
     <Link
       href={href}
       className={[
-        'inline-flex min-h-10 flex-1 items-center justify-center rounded-2xl px-3 text-[13px] font-medium transition',
+        'inline-flex min-h-9 flex-1 items-center justify-center rounded-full px-3.5 py-2 text-[13px] font-medium transition',
         active
-          ? 'border border-slate-600 bg-slate-800/80 text-slate-50 shadow-none'
-          : 'border border-transparent bg-transparent text-slate-300 hover:border-slate-700/80 hover:bg-slate-900/70 hover:text-slate-100',
+          ? 'bg-slate-800/70 text-slate-50 shadow-[0_1px_0_rgba(255,255,255,0.04)_inset]'
+          : 'bg-transparent text-slate-400 hover:bg-slate-900/40 hover:text-slate-100',
       ].join(' ')}
     >
       {label}
@@ -38,8 +38,8 @@ export function ProtectedFooterNav() {
 
   return (
     <footer className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-800/80 bg-slate-950/90 backdrop-blur md:static md:border-t-0 md:bg-transparent md:backdrop-blur-0">
-      <div className="mx-auto max-w-6xl px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 sm:px-6 lg:px-8 md:pb-8 md:pt-0">
-        <div className="flex gap-2 rounded-[1.25rem] border border-slate-800/80 bg-slate-950/80 p-2.5 shadow-soft md:max-w-md md:justify-start">
+      <div className="mx-auto max-w-6xl px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2 sm:px-6 lg:px-8 md:pb-8 md:pt-0">
+        <div className="flex gap-1.5 rounded-[1.75rem] border border-slate-800/70 bg-slate-950/85 p-1.5 shadow-[0_18px_40px_rgba(0,0,0,0.28)] backdrop-blur md:max-w-md md:justify-start">
           <NavButton href="/" label="Inventory" active={homeActive} />
           <NavButton href="/add" label="Add bottle" active={addActive} />
         </div>
