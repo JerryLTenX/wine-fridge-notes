@@ -10,11 +10,13 @@ function ChoiceCard({
   description,
   action,
   tone = 'primary',
+  badge,
 }: {
   title: string
   description: string
   action: ReactNode
   tone?: 'primary' | 'secondary'
+  badge?: string
 }) {
   return (
     <section
@@ -26,6 +28,11 @@ function ChoiceCard({
       ].join(' ')}
     >
       <div className="space-y-1">
+        {badge ? (
+          <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-amber-300/90">
+            {badge}
+          </p>
+        ) : null}
         <h2 className="text-lg font-semibold text-slate-50">{title}</h2>
         <p className="text-sm leading-6 text-slate-400">{description}</p>
       </div>
@@ -76,34 +83,41 @@ export function AddBottleChoice() {
 
       <div className="grid gap-4 lg:grid-cols-2">
         <ChoiceCard
-          title="Manual add"
-          description="Fill out the bottle identity and first lot yourself. Fast and reliable when you already know the bottle."
-          action={
-            <Link
-              href="/bottles/new"
-              className="inline-flex min-h-11 items-center justify-center rounded-full bg-amber-300 px-5 text-sm font-semibold text-slate-950 transition hover:bg-amber-200"
-            >
-              Start manual add
-            </Link>
-          }
-        />
-
-        <ChoiceCard
-          tone="secondary"
+          tone="primary"
+          badge="Recommended"
           title="Add by photo"
-          description="Start a draft, upload the front label first, then optionally add a back label or Taiwan import sticker."
+          description="Start a private draft, upload the front label first, then optionally add a back label or Taiwan import sticker. Recommended when you want the app to read the bottle for you."
           action={
             <div className="space-y-3">
               <button
                 type="button"
                 onClick={handleStartPhotoFlow}
                 disabled={isCreating}
-                className="inline-flex min-h-11 w-full items-center justify-center rounded-full bg-slate-100 px-5 text-sm font-semibold text-slate-950 transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-70"
+                className="inline-flex min-h-11 w-full items-center justify-center rounded-full bg-amber-300 px-5 text-sm font-semibold text-slate-950 transition hover:bg-amber-200 disabled:cursor-not-allowed disabled:opacity-70"
               >
                 {isCreating ? 'Starting draft...' : 'Start photo draft'}
               </button>
               <p className="text-xs leading-5 text-slate-500">
                 This creates a private draft first. Nothing enters inventory until the later review step.
+              </p>
+            </div>
+          }
+        />
+
+        <ChoiceCard
+          tone="secondary"
+          title="Manual add"
+          description="Fill out the bottle identity and first lot yourself. Fast and reliable when you already know the bottle."
+          action={
+            <div className="space-y-3">
+              <Link
+                href="/bottles/new"
+                className="inline-flex min-h-11 w-full items-center justify-center rounded-full border border-slate-700 bg-slate-950 px-5 text-sm font-semibold text-slate-100 transition hover:border-amber-300/40 hover:text-amber-200"
+              >
+                Start manual add
+              </Link>
+              <p className="text-xs leading-5 text-slate-500">
+                Best when you already know the bottle details and just want to enter them directly.
               </p>
             </div>
           }

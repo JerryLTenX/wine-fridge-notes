@@ -114,6 +114,44 @@ const optionalTrimmedText = (max: number) =>
     z.string().max(max).optional()
   )
 
+const optionalEnumValue = <T extends z.ZodTypeAny>(schema: T) =>
+  z.preprocess(
+    (value) => {
+      if (value === '' || value === null || value === undefined) {
+        return undefined
+      }
+
+      return value
+    },
+    schema.optional()
+  )
+
+const textListSchema = (max: number) =>
+  z.preprocess(
+    (value) => {
+      if (value === '' || value === null || value === undefined) {
+        return []
+      }
+
+      if (Array.isArray(value)) {
+        return value
+          .flatMap((item) => (typeof item === 'string' ? item.split(/[\n,]/) : []))
+          .map((item) => item.trim())
+          .filter((item) => item.length > 0)
+      }
+
+      if (typeof value === 'string') {
+        return value
+          .split(/[\n,]/)
+          .map((item) => item.trim())
+          .filter((item) => item.length > 0)
+      }
+
+      return []
+    },
+    z.array(z.string().trim().min(1).max(max)).default([])
+  )
+
 export const bottleProfileCreateSchema = z.object({
   producer: z.string().trim().min(1, 'Producer is required.').max(255),
   bottle_name: z.string().trim().min(1, 'Bottle name is required.').max(255),
@@ -125,7 +163,15 @@ export const bottleProfileCreateSchema = z.object({
   notes: optionalTrimmedText(2000),
 })
 
-export const bottleProfileUpdateSchema = bottleProfileCreateSchema
+export const bottleProfileUpdateSchema = bottleProfileCreateSchema.extend({
+  value_band: optionalEnumValue(valueBandSchema),
+  drink_window_status: optionalEnumValue(drinkWindowStatusSchema),
+  drink_window_note: optionalTrimmedText(2000),
+  serving_notes: optionalTrimmedText(2000),
+  food_pairings: textListSchema(120),
+  good_for_tags: textListSchema(120),
+  plain_english_take: optionalTrimmedText(2000),
+})
 
 export const inventoryLotCreateSchema = z.object({
   quantity: z.coerce
@@ -164,6 +210,7 @@ export const inventoryLotUpdateSchema = z.object({
 })
 
 export type BottleProfileFormValues = z.infer<typeof bottleProfileCreateSchema>
+export type BottleProfileUpdateFormValues = z.infer<typeof bottleProfileUpdateSchema>
 export type InventoryLotFormValues = z.infer<typeof inventoryLotCreateSchema>
 
 export type BottleProfileRecord = {
@@ -257,6 +304,16 @@ export function normalizeOptionalText(value: FormDataEntryValue | null) {
 
 export function displayVintage(vintage: number | null) {
   return vintage ? `${vintage}` : 'Vintage unknown'
+}
+
+export function normalizeTextList(value: string[] | null | undefined) {
+  if (!value || value.length === 0) {
+    return null
+  }
+
+  const cleaned = value.map((item) => item.trim()).filter((item) => item.length > 0)
+
+  return cleaned.length > 0 ? cleaned : null
 }
 
 export function buildLocationLabel(
@@ -544,9 +601,15 @@ export async function updateBottleProfile(
       bottle_name: profileInput.bottle_name,
       vintage: profileInput.vintage ?? null,
       beverage_category: profileInput.beverage_category,
-      // Keep interpretive fields untouched here; they are populated through the Phase 3 review flow.
       region_country: normalizeString(profileInput.region_country),
       grape_varietal_style: normalizeString(profileInput.grape_varietal_style),
+      value_band: profileInput.value_band ?? null,
+      drink_window_status: profileInput.drink_window_status ?? null,
+      drink_window_note: normalizeString(profileInput.drink_window_note),
+      serving_notes: normalizeString(profileInput.serving_notes),
+      food_pairings: normalizeTextList(profileInput.food_pairings),
+      good_for_tags: normalizeTextList(profileInput.good_for_tags),
+      plain_english_take: normalizeString(profileInput.plain_english_take),
       favorite: profileInput.favorite ?? false,
       notes: normalizeString(profileInput.notes),
     })

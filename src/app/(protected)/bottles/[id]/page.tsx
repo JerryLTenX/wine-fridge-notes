@@ -8,6 +8,76 @@ import { buildLocationLabel, displayVintage, type InventoryLotRecord } from '@/l
 import { getBottleDetail } from '@/lib/inventory'
 import { requireHouseholdId } from '@/lib/household'
 
+function formatLabel(value: string | null) {
+  return value ? value.replaceAll('_', ' ') : 'Not set'
+}
+
+function GuidanceChip({
+  label,
+  value,
+}: {
+  label: string
+  value: string | null
+}) {
+  if (!value) {
+    return null
+  }
+
+  return (
+    <div className="rounded-full border border-slate-800 bg-slate-950/80 px-3 py-2 text-xs text-slate-300">
+      <span className="text-slate-500">{label}:</span>{' '}
+      <span className="font-medium text-slate-100">{value}</span>
+    </div>
+  )
+}
+
+function GuidanceCard({
+  title,
+  value,
+}: {
+  title: string
+  value: string | null
+}) {
+  if (!value) {
+    return null
+  }
+
+  return (
+    <div className="rounded-[1.25rem] border border-slate-800 bg-slate-950/70 px-4 py-3">
+      <p className="text-[11px] uppercase tracking-[0.18em] text-slate-500">{title}</p>
+      <p className="mt-1 text-sm leading-6 text-slate-200">{value}</p>
+    </div>
+  )
+}
+
+function GuidanceChipGroup({
+  title,
+  values,
+}: {
+  title: string
+  values: string[] | null
+}) {
+  if (!values || values.length === 0) {
+    return null
+  }
+
+  return (
+    <div className="space-y-2">
+      <p className="text-[11px] uppercase tracking-[0.18em] text-slate-500">{title}</p>
+      <div className="flex flex-wrap gap-2">
+        {values.map((value) => (
+          <span
+            key={value}
+            className="rounded-full border border-slate-700 bg-slate-950/80 px-3 py-1.5 text-xs font-medium text-slate-200"
+          >
+            {value}
+          </span>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 function LotRow({
   lot,
   bottleId,
@@ -98,6 +168,14 @@ export default async function BottleDetailPage({
   const additionalPhotos = coverPhoto
     ? bottle.photos.filter((photo) => photo.id !== coverPhoto.id)
     : bottle.photos
+  const hasGuidance =
+    Boolean(bottle.value_band) ||
+    Boolean(bottle.drink_window_status) ||
+    Boolean(bottle.drink_window_note) ||
+    Boolean(bottle.serving_notes) ||
+    Boolean(bottle.plain_english_take) ||
+    Boolean(bottle.food_pairings?.length) ||
+    Boolean(bottle.good_for_tags?.length)
 
   return (
     <div className="space-y-5">
@@ -143,9 +221,6 @@ export default async function BottleDetailPage({
               {bottle.region_country ? ` - ${bottle.region_country}` : ''}
               {bottle.grape_varietal_style ? ` - ${bottle.grape_varietal_style}` : ''}
             </p>
-            <p className="max-w-3xl text-sm leading-6 text-slate-300">
-              {bottle.notes ?? 'No bottle notes yet.'}
-            </p>
 
             <div className="grid gap-2 sm:grid-cols-2 lg:max-w-[22rem]">
               <div className="rounded-[1.2rem] border border-slate-800 bg-slate-950/70 px-4 py-3">
@@ -160,6 +235,48 @@ export default async function BottleDetailPage({
               </div>
             </div>
           </div>
+        </div>
+
+        {hasGuidance ? (
+          <section className="mt-4 space-y-3 rounded-[1.35rem] border border-slate-800/80 bg-slate-950/60 p-4">
+            <div className="space-y-1">
+              <p className="text-xs font-semibold uppercase tracking-[0.24em] text-amber-300/80">
+                Guidance
+              </p>
+              <h2 className="text-lg font-semibold text-slate-50">Quick guidance</h2>
+              <p className="text-sm leading-6 text-slate-400">
+                The bottle summary below comes from AI review and can be edited later.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              <GuidanceChip label="Value band" value={formatLabel(bottle.value_band)} />
+              <GuidanceChip label="Drink window" value={formatLabel(bottle.drink_window_status)} />
+            </div>
+
+            <div className="grid gap-3 md:grid-cols-2">
+              <GuidanceCard title="Plain English take" value={bottle.plain_english_take} />
+              <GuidanceCard title="Drink window note" value={bottle.drink_window_note} />
+              <GuidanceCard title="Serving notes" value={bottle.serving_notes} />
+            </div>
+
+            <div className="grid gap-3 md:grid-cols-2">
+              <GuidanceChipGroup title="Food pairings" values={bottle.food_pairings} />
+              <GuidanceChipGroup title="Good for tags" values={bottle.good_for_tags} />
+            </div>
+          </section>
+        ) : null}
+
+        <div className="mt-4 rounded-[1.35rem] border border-slate-800/80 bg-slate-950/60 p-4">
+          <div className="space-y-1">
+            <p className="text-xs font-semibold uppercase tracking-[0.24em] text-amber-300/80">
+              Bottle notes
+            </p>
+            <h2 className="text-lg font-semibold text-slate-50">Manual note</h2>
+          </div>
+          <p className="mt-2 text-sm leading-6 text-slate-300">
+            {bottle.notes ?? 'No manual note yet.'}
+          </p>
         </div>
 
         <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:flex lg:flex-wrap">

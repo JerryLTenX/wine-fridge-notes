@@ -50,7 +50,7 @@ export function DraftPhotoRemoveButton({
         type="button"
         onClick={handleRemove}
         disabled={isPending}
-        className="inline-flex min-h-9 items-center justify-center rounded-full border border-slate-700/80 bg-slate-950/85 px-3 text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-200 transition hover:border-rose-400/40 hover:text-rose-200 disabled:cursor-not-allowed disabled:opacity-70"
+        className="inline-flex min-h-8 items-center justify-center rounded-full border border-slate-700/80 bg-slate-950/85 px-2.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-200 transition hover:border-rose-400/40 hover:text-rose-200 disabled:cursor-not-allowed disabled:opacity-70"
       >
         {isPending ? 'Removing' : 'Remove'}
       </button>

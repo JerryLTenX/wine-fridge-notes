@@ -45,6 +45,13 @@ function parseBottleFormData(formData: FormData) {
     beverage_category: formData.get('beverage_category'),
     region_country: formData.get('region_country'),
     grape_varietal_style: formData.get('grape_varietal_style'),
+    value_band: formData.get('value_band'),
+    drink_window_status: formData.get('drink_window_status'),
+    drink_window_note: formData.get('drink_window_note'),
+    serving_notes: formData.get('serving_notes'),
+    food_pairings: formData.get('food_pairings'),
+    good_for_tags: formData.get('good_for_tags'),
+    plain_english_take: formData.get('plain_english_take'),
     favorite: formData.get('favorite') === 'on',
     notes: formData.get('notes'),
   }

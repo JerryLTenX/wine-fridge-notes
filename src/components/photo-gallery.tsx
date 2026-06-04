@@ -49,7 +49,7 @@ export function PhotoGallery({
                 />
               </div>
 
-              <div className="absolute left-3 top-3 flex flex-wrap gap-2">
+              <div className="absolute left-3 top-3 flex max-w-[calc(100%-5.75rem)] flex-wrap gap-2">
                 <span className="rounded-full border border-slate-700 bg-slate-950/90 px-3 py-1 text-xs font-medium text-slate-100 backdrop-blur">
                   {roleLabel(photo.photo_role)}
                 </span>
@@ -61,14 +61,14 @@ export function PhotoGallery({
               </div>
 
               {showActions ? (
-                <div className="absolute right-3 top-3">
+                <div className="absolute bottom-3 right-3">
                   <form action={deletePhotoAction}>
                     <input type="hidden" name="photo_id" value={photo.id} />
                     <input type="hidden" name="bottle_id" value={bottleId} />
                     <input type="hidden" name="return_to" value={returnTo} />
                     <button
                       type="submit"
-                      className="inline-flex min-h-10 items-center justify-center rounded-full border border-rose-500/30 bg-rose-500/15 px-3 text-xs font-semibold text-rose-100 shadow-sm transition hover:bg-rose-500/25"
+                      className="inline-flex min-h-9 items-center justify-center rounded-full border border-rose-500/30 bg-slate-950/85 px-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-rose-100 shadow-sm transition hover:border-rose-400/40 hover:bg-rose-500/25"
                     >
                       Remove
                     </button>
@@ -98,7 +98,7 @@ export function PhotoGallery({
             />
           </div>
 
-          <div className="absolute left-3 top-3 flex flex-wrap gap-2">
+          <div className="absolute left-3 top-3 flex max-w-[calc(100%-5.75rem)] flex-wrap gap-2">
             <span className="rounded-full border border-slate-700 bg-slate-950/90 px-3 py-1 text-xs font-medium text-slate-100 backdrop-blur">
               {roleLabel(photo.photo_role)}
             </span>
@@ -110,14 +110,14 @@ export function PhotoGallery({
           </div>
 
           {showActions ? (
-            <div className="absolute right-3 top-3">
+            <div className="absolute bottom-3 right-3">
               <form action={deletePhotoAction}>
                 <input type="hidden" name="photo_id" value={photo.id} />
                 <input type="hidden" name="bottle_id" value={bottleId} />
                 <input type="hidden" name="return_to" value={returnTo} />
                 <button
                   type="submit"
-                  className="inline-flex min-h-10 items-center justify-center rounded-full border border-rose-500/30 bg-rose-500/15 px-3 text-xs font-semibold text-rose-100 shadow-sm transition hover:bg-rose-500/25"
+                  className="inline-flex min-h-9 items-center justify-center rounded-full border border-rose-500/30 bg-slate-950/85 px-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-rose-100 shadow-sm transition hover:border-rose-400/40 hover:bg-rose-500/25"
                 >
                   Remove
                 </button>

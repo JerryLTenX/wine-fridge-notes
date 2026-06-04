@@ -37,7 +37,7 @@ export function DraftPhotoGallery({
                 />
               </div>
 
-              <div className="absolute left-3 top-3 flex flex-wrap gap-2">
+              <div className="absolute left-3 top-3 flex max-w-[calc(100%-5.75rem)] flex-wrap gap-2">
                 <span className="rounded-full border border-slate-700 bg-slate-950/90 px-3 py-1 text-xs font-medium text-slate-100 backdrop-blur">
                   {getDraftPhotoPreviewLabel(photo.photo_role)}
                 </span>
@@ -48,7 +48,7 @@ export function DraftPhotoGallery({
                 ) : null}
               </div>
 
-              <div className="absolute right-3 top-3">
+              <div className="absolute bottom-3 right-3">
                 <DraftPhotoRemoveButton draftId={draftId} photoId={photo.id} />
               </div>
             </article>
@@ -74,7 +74,7 @@ export function DraftPhotoGallery({
             />
           </div>
 
-          <div className="absolute left-3 top-3 flex flex-wrap gap-2">
+          <div className="absolute left-3 top-3 flex max-w-[calc(100%-5.75rem)] flex-wrap gap-2">
             <span className="rounded-full border border-slate-700 bg-slate-950/90 px-3 py-1 text-xs font-medium text-slate-100 backdrop-blur">
               {getDraftPhotoPreviewLabel(photo.photo_role)}
             </span>
@@ -85,7 +85,7 @@ export function DraftPhotoGallery({
             ) : null}
           </div>
 
-          <div className="absolute right-3 top-3">
+          <div className="absolute bottom-3 right-3">
             <DraftPhotoRemoveButton draftId={draftId} photoId={photo.id} />
           </div>
         </article>
