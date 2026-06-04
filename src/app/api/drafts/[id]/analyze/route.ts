@@ -36,6 +36,10 @@ function friendlyOpenAIError(message: string) {
     return 'The configured OpenAI model could not be used. Check OPENAI_MODEL and try again.'
   }
 
+  if (message.toLowerCase().includes('max_output_tokens')) {
+    return 'OpenAI response was cut off before completion. Retry after increasing OPENAI_MAX_OUTPUT_TOKENS if needed.'
+  }
+
   return message
 }
 
@@ -46,6 +50,7 @@ export async function POST(
   let householdId = ''
   let draftId = ''
   let analysisModel: string | null = null
+  let maxOutputTokens: number | null = null
   let rawAnalysisText: string | null = null
   let lastResponseSummary: ReturnType<typeof summarizeOpenAIResponse> | null = null
 
@@ -74,10 +79,12 @@ export async function POST(
     try {
       const config = getOpenAIConfig()
       analysisModel = config.model
+      maxOutputTokens = config.maxOutputTokens
 
       console.info('[draft-analyze] start', {
         draftId,
         model: analysisModel,
+        maxOutputTokens,
         photoCount: draft.photos.filter((photo) => Boolean(photo.signed_url)).length,
         photoRoles: draft.photos
           .filter((photo) => Boolean(photo.signed_url))
@@ -94,7 +101,7 @@ export async function POST(
         },
         body: JSON.stringify({
           model: analysisModel,
-          max_output_tokens: 2000,
+          max_output_tokens: maxOutputTokens,
           input: buildDraftAnalysisMessages({
             userContextNote: draft.user_context_note,
             draftLabel: draft.id.slice(0, 8),
@@ -118,6 +125,7 @@ export async function POST(
         responseId: responseSummary.id,
         status: responseSummary.status,
         model: responseSummary.model,
+        maxOutputTokens: config.maxOutputTokens,
         topLevelKeys: responseSummary.topLevelKeys,
         outputItemTypes: responseSummary.outputItemTypes,
         errorCode: responseSummary.errorCode,
@@ -126,12 +134,28 @@ export async function POST(
       })
 
       if (!response.ok) {
-        throw new Error(
-          getOpenAIAnalysisErrorMessage(
-            responseSummary,
-            'OpenAI could not analyze this draft right now.'
-          )
+        const message = getOpenAIAnalysisErrorMessage(
+          responseSummary,
+          'OpenAI could not analyze this draft right now.'
         )
+
+        console.warn('[draft-analyze] openai-request-failed', {
+          draftId,
+          model: analysisModel,
+          maxOutputTokens: config.maxOutputTokens,
+          errorCode: responseSummary.errorCode,
+          errorMessage: responseSummary.errorMessage,
+          incompleteReason: responseSummary.incompleteReason,
+          message,
+        })
+
+        throw new Error(
+          message
+        )
+      }
+
+      if (responseSummary.incompleteReason === 'max_output_tokens') {
+        throw new Error(getOpenAIAnalysisErrorMessage(responseSummary))
       }
 
       const outputText = extractTextFromOpenAIResponse(responsePayload)
@@ -175,11 +199,13 @@ export async function POST(
           response: responseSummary,
           normalizationNotes: normalized.notes,
           validation: validationSummary,
+          maxOutputTokens,
         }
 
         console.warn('[draft-analyze] validation failed', {
           draftId,
           model: analysisModel,
+          maxOutputTokens,
           failedFields: validationSummary.failedFields,
           issues: validationSummary.issues,
         })
@@ -226,6 +252,7 @@ export async function POST(
       console.warn('[draft-analyze] failed', {
         draftId,
         model: analysisModel,
+        maxOutputTokens,
         message,
       })
 
