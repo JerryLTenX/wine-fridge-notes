@@ -57,23 +57,33 @@ function isSupportedImageType(file: File) {
 
 export function DraftPhotoUploadForm({
   draftId,
+  initialPhotoRole,
 }: {
   draftId: string
+  initialPhotoRole: DraftPhotoRole
 }) {
   const router = useRouter()
   const [isPending, setIsPending] = useState(false)
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
-  const [photoRole, setPhotoRole] = useState<DraftPhotoRole>('front_label')
+  const [photoRole, setPhotoRole] = useState<DraftPhotoRole>(initialPhotoRole)
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState<string | null>(null)
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const previewUrlRef = useRef<string | null>(null)
 
+  const cleanupPreviewUrl = () => {
+    if (previewUrlRef.current) {
+      URL.revokeObjectURL(previewUrlRef.current)
+      previewUrlRef.current = null
+    }
+  }
+
   useEffect(() => {
     return () => {
       if (previewUrlRef.current) {
         URL.revokeObjectURL(previewUrlRef.current)
+        previewUrlRef.current = null
       }
     }
   }, [])
@@ -83,13 +93,11 @@ export function DraftPhotoUploadForm({
     setError(null)
     setSelectedFile(file)
 
-    if (previewUrlRef.current) {
-      URL.revokeObjectURL(previewUrlRef.current)
-      previewUrlRef.current = null
-    }
+    cleanupPreviewUrl()
 
     if (!file) {
       setPreviewUrl(null)
+      setPhotoRole(initialPhotoRole)
 
       if (fileInputRef.current) {
         fileInputRef.current.value = ''
@@ -239,32 +247,6 @@ export function DraftPhotoUploadForm({
             </p>
           </div>
         </label>
-
-        <div className="space-y-3 rounded-[1.5rem] border border-slate-800 bg-slate-950/70 p-4">
-          <label className="block">
-            <span className="text-sm font-medium text-slate-200">Photo role</span>
-            <select
-              value={photoRole}
-              onChange={(event) => setPhotoRole(event.target.value as DraftPhotoRole)}
-              className="mt-2 w-full rounded-2xl border border-slate-700/80 bg-slate-950/80 px-4 py-3 text-sm text-slate-100 outline-none transition focus:border-amber-300/60 focus:ring-2 focus:ring-amber-300/20"
-            >
-              {draftPhotoRoleValues.map((option) => (
-                <option key={option} value={option}>
-                  {option.replaceAll('_', ' ')}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <button
-            type="button"
-            onClick={handleSubmit}
-            disabled={isPending}
-            className="inline-flex min-h-11 w-full items-center justify-center rounded-full bg-amber-300 px-5 text-sm font-semibold text-slate-950 transition hover:bg-amber-200 disabled:cursor-not-allowed disabled:opacity-70"
-          >
-            {isPending ? 'Uploading...' : 'Upload draft photo'}
-          </button>
-        </div>
       </div>
 
       {selectedFile ? (
@@ -303,6 +285,34 @@ export function DraftPhotoUploadForm({
           Select a draft photo to see a preview before uploading.
         </div>
       )}
+
+      {selectedFile ? (
+        <div className="space-y-3 rounded-[1.5rem] border border-slate-800 bg-slate-950/70 p-4">
+          <label className="block">
+            <span className="text-sm font-medium text-slate-200">Photo role</span>
+            <select
+              value={photoRole}
+              onChange={(event) => setPhotoRole(event.target.value as DraftPhotoRole)}
+              className="mt-2 w-full rounded-2xl border border-slate-700/80 bg-slate-950/80 px-4 py-3 text-sm text-slate-100 outline-none transition focus:border-amber-300/60 focus:ring-2 focus:ring-amber-300/20"
+            >
+              {draftPhotoRoleValues.map((option) => (
+                <option key={option} value={option}>
+                  {option.replaceAll('_', ' ')}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <button
+            type="button"
+            onClick={handleSubmit}
+            disabled={isPending}
+            className="inline-flex min-h-11 w-full items-center justify-center rounded-full bg-amber-300 px-5 text-sm font-semibold text-slate-950 transition hover:bg-amber-200 disabled:cursor-not-allowed disabled:opacity-70"
+          >
+            {isPending ? 'Uploading...' : 'Upload draft photo'}
+          </button>
+        </div>
+      ) : null}
 
       {error ? (
         <div className="rounded-2xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-100">

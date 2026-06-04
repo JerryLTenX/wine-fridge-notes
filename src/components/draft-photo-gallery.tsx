@@ -1,11 +1,14 @@
 import { PhotoFrame } from '@/components/photo-frame'
 import { getDraftPhotoPreviewLabel, type DraftPhotoView } from '@/lib/drafts'
+import { DraftPhotoRemoveButton } from '@/components/draft-photo-remove-button'
 
 export function DraftPhotoGallery({
   photos,
+  draftId,
   variant = 'strip',
 }: {
   photos: DraftPhotoView[]
+  draftId: string
   variant?: 'grid' | 'strip'
 }) {
   if (photos.length === 0) {
@@ -44,6 +47,10 @@ export function DraftPhotoGallery({
                   </span>
                 ) : null}
               </div>
+
+              <div className="absolute right-3 top-3">
+                <DraftPhotoRemoveButton draftId={draftId} photoId={photo.id} />
+              </div>
             </article>
           ))}
         </div>
@@ -76,6 +83,10 @@ export function DraftPhotoGallery({
                 Lead
               </span>
             ) : null}
+          </div>
+
+          <div className="absolute right-3 top-3">
+            <DraftPhotoRemoveButton draftId={draftId} photoId={photo.id} />
           </div>
         </article>
       ))}

@@ -4,7 +4,11 @@ import { redirect } from 'next/navigation'
 import { DraftDiscardButton } from '@/components/draft-discard-button'
 import { DraftPhotoGallery } from '@/components/draft-photo-gallery'
 import { DraftPhotoUploadForm } from '@/components/draft-photo-upload-form'
-import { getDraftDetail } from '@/lib/drafts'
+import {
+  countDraftPhotoRole,
+  getDraftDetail,
+  getDraftSuggestedPhotoRole,
+} from '@/lib/drafts'
 import { requireHouseholdId } from '@/lib/household'
 
 function statusLabel(value: string) {
@@ -126,11 +130,21 @@ export default async function AddByPhotoPage({
           )}
         </div>
 
+        {countDraftPhotoRole(draft.photos, 'front_label') > 1 ? (
+          <div className="rounded-2xl border border-amber-400/25 bg-amber-400/10 px-4 py-3 text-sm leading-6 text-amber-100">
+            You have more than one front label. Usually only one is needed. Remove or reclassify any mistaken upload before analyzing.
+          </div>
+        ) : null}
+
         <p className="text-sm leading-6 text-slate-400">
           Nothing here is in inventory yet. Add the front label before continuing to the draft review screen.
         </p>
 
-        <DraftPhotoUploadForm draftId={draft.id} />
+        <DraftPhotoUploadForm
+          key={draft.updated_at}
+          draftId={draft.id}
+          initialPhotoRole={getDraftSuggestedPhotoRole(draft.photos)}
+        />
       </section>
 
       <section className="space-y-3 rounded-[1.5rem] border border-slate-800/80 bg-slate-950/70 p-5">
@@ -147,7 +161,7 @@ export default async function AddByPhotoPage({
           Front label unlocks the later review step. Additional photos stay private in the draft.
         </p>
 
-        <DraftPhotoGallery photos={draft.photos} variant="strip" />
+        <DraftPhotoGallery draftId={draft.id} photos={draft.photos} variant="strip" />
 
         {draft.can_proceed_to_review ? (
           <Link

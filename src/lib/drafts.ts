@@ -76,6 +76,32 @@ export type DraftPhotoView = DraftPhotoRecord & {
   signed_url: string | null
 }
 
+export function countDraftPhotoRole(
+  photos: Array<Pick<DraftPhotoView, 'photo_role'>>,
+  role: DraftPhotoRole
+) {
+  return photos.filter((photo) => photo.photo_role === role).length
+}
+
+export function getDraftSuggestedPhotoRole(photos: Array<Pick<DraftPhotoView, 'photo_role'>>) {
+  const frontLabelCount = countDraftPhotoRole(photos, 'front_label')
+  const backLabelCount = countDraftPhotoRole(photos, 'back_label')
+
+  if (frontLabelCount === 0) {
+    return 'front_label' as DraftPhotoRole
+  }
+
+  if (backLabelCount === 0) {
+    return 'back_label' as DraftPhotoRole
+  }
+
+  if (countDraftPhotoRole(photos, 'import_sticker') === 0) {
+    return 'import_sticker' as DraftPhotoRole
+  }
+
+  return 'other' as DraftPhotoRole
+}
+
 export type DraftDetail = DraftRecord & {
   photos: DraftPhotoView[]
   has_front_label: boolean
@@ -369,12 +395,19 @@ export async function updateDraftPhotoStatusFromInventory(
   const photos = await listDraftPhotos(householdId, draftId)
   const hasFrontLabel = photos.some((photo) => photo.photo_role === 'front_label')
   const nextStatus: DraftStatus = hasFrontLabel ? 'ready_to_analyze' : 'uploaded'
+  const timestamp = new Date().toISOString()
 
   const { error } = await supabase
     .from('drafts')
     .update({
       status: nextStatus,
+      analysis_model: null,
+      analysis_json: null,
+      analysis_raw_text: null,
       analysis_error: null,
+      analysis_requested_at: null,
+      analysis_completed_at: null,
+      updated_at: timestamp,
     })
     .eq('household_id', householdId)
     .eq('id', draftId)
@@ -383,6 +416,47 @@ export async function updateDraftPhotoStatusFromInventory(
   if (error) {
     throw new Error(`Failed to update draft status: ${error.message}`)
   }
+}
+
+export async function softDeleteDraftPhoto(
+  householdId: string,
+  draftId: string,
+  photoId: string
+) {
+  const supabase = getSupabaseServerClient()
+  const draft = await getDraftById(householdId, draftId)
+
+  if (!draft) {
+    throw new Error('Draft not found.')
+  }
+
+  if (draft.status === 'saved' || draft.status === 'abandoned' || draft.status === 'discarded') {
+    throw new Error('This draft can no longer be updated.')
+  }
+
+  const timestamp = new Date().toISOString()
+  const { data, error } = await supabase
+    .from('draft_photos')
+    .update({
+      deleted_at: timestamp,
+      updated_at: timestamp,
+    })
+    .eq('household_id', householdId)
+    .eq('draft_id', draftId)
+    .eq('id', photoId)
+    .is('deleted_at', null)
+    .select('id')
+    .maybeSingle()
+
+  if (error) {
+    throw new Error(`Failed to delete draft photo: ${error.message}`)
+  }
+
+  if (!data) {
+    throw new Error('Draft photo not found.')
+  }
+
+  await updateDraftPhotoStatusFromInventory(householdId, draftId)
 }
 
 export async function softDeleteDraft(

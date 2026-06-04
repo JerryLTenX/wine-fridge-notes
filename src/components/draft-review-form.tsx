@@ -528,55 +528,70 @@ export function DraftReviewForm({
         </div>
       </section>
 
-      {analysis.import_sticker_notes.value || analysis.warnings.length > 0 ? (
-        <section className="space-y-3 rounded-[1.5rem] border border-slate-800/80 bg-slate-950/70 p-5">
+      {analysis.warnings.length > 0 ? (
+        <section className="space-y-2 rounded-[1.5rem] border border-amber-400/25 bg-amber-400/10 p-5">
           <div className="space-y-1">
-            <p className="text-xs font-semibold uppercase tracking-[0.24em] text-amber-300/80">
-              Analysis notes
+            <p className="text-xs font-semibold uppercase tracking-[0.24em] text-amber-200/80">
+              Warnings
             </p>
-            <h2 className="text-lg font-semibold text-slate-50">What the model noticed</h2>
+            <h2 className="text-lg font-semibold text-amber-50">Check these before saving</h2>
           </div>
-
-          {analysis.confidence_summary ? (
-            <div className="rounded-2xl border border-slate-800 bg-slate-950/70 px-4 py-3 text-sm leading-6 text-slate-300">
-              <div className="mb-2 flex flex-wrap items-center gap-2">
-                <p className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">
-                  Confidence
-                </p>
-                <ConfidenceChip confidence={analysis.confidence_summary.overall} />
+          <div className="space-y-2">
+            {analysis.warnings.map((warning) => (
+              <div
+                key={warning}
+                className="rounded-2xl border border-amber-400/25 bg-slate-950/70 px-4 py-3 text-sm leading-6 text-amber-100"
+              >
+                {warning}
               </div>
-              {analysis.confidence_summary.notes.length > 0 ? (
-                <ul className="space-y-1 text-sm leading-6 text-slate-300">
-                  {analysis.confidence_summary.notes.map((note) => (
-                    <li key={note}>• {note}</li>
-                  ))}
-                </ul>
-              ) : null}
-            </div>
-          ) : null}
-
-          {analysis.import_sticker_notes.value ? (
-            <div className="rounded-2xl border border-slate-800 bg-slate-950/70 px-4 py-3 text-sm leading-6 text-slate-300">
-              <p className="mb-1 text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">
-                Import sticker
-              </p>
-              {analysis.import_sticker_notes.value}
-            </div>
-          ) : null}
-
-          {analysis.warnings.length > 0 ? (
-            <div className="space-y-2">
-              {analysis.warnings.map((warning) => (
-                <div
-                  key={warning}
-                  className="rounded-2xl border border-amber-400/25 bg-amber-400/10 px-4 py-3 text-sm leading-6 text-amber-100"
-                >
-                  {warning}
-                </div>
-              ))}
-            </div>
-          ) : null}
+            ))}
+          </div>
         </section>
+      ) : null}
+
+      {analysis.import_sticker_notes.value || analysis.confidence_summary ? (
+        <details className="rounded-[1.5rem] border border-slate-800/80 bg-slate-950/70 p-5">
+          <summary className="cursor-pointer list-none select-none">
+            <div className="space-y-1">
+              <p className="text-xs font-semibold uppercase tracking-[0.24em] text-amber-300/80">
+                Analysis notes
+              </p>
+              <h2 className="text-lg font-semibold text-slate-50">Why this result?</h2>
+              <p className="text-sm leading-6 text-slate-400">
+                Tap to expand the model notes and confidence summary.
+              </p>
+            </div>
+          </summary>
+
+          <div className="mt-4 space-y-3">
+            {analysis.confidence_summary ? (
+              <div className="rounded-2xl border border-slate-800 bg-slate-950/70 px-4 py-3 text-sm leading-6 text-slate-300">
+                <div className="mb-2 flex flex-wrap items-center gap-2">
+                  <p className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">
+                    Confidence
+                  </p>
+                  <ConfidenceChip confidence={analysis.confidence_summary.overall} />
+                </div>
+                {analysis.confidence_summary.notes.length > 0 ? (
+                  <ul className="space-y-1 text-sm leading-6 text-slate-300">
+                    {analysis.confidence_summary.notes.map((note) => (
+                      <li key={note}>• {note}</li>
+                    ))}
+                  </ul>
+                ) : null}
+              </div>
+            ) : null}
+
+            {analysis.import_sticker_notes.value ? (
+              <div className="rounded-2xl border border-slate-800 bg-slate-950/70 px-4 py-3 text-sm leading-6 text-slate-300">
+                <p className="mb-1 text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">
+                  Sticker note
+                </p>
+                {analysis.import_sticker_notes.value}
+              </div>
+            ) : null}
+          </div>
+        </details>
       ) : null}
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
