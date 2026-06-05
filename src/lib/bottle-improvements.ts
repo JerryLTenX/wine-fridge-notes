@@ -45,6 +45,14 @@ export function formatBottleImprovementPrimaryActionLabel(
     return 'Re-run guidance'
   }
 
+  if (status === 'failed') {
+    return 'Retry guidance'
+  }
+
+  if (status === 'applied' || status === 'discarded') {
+    return 'Improve guidance again'
+  }
+
   return 'Improve guidance'
 }
 
@@ -60,7 +68,7 @@ export function formatBottleImprovementStatusHint(
   }
 
   if (status === 'failed') {
-    return 'The last pass failed safely. Retry or discard the run.'
+    return 'The last pass failed safely. Retry this run or start a fresh one.'
   }
 
   if (status === 'discarded') {
@@ -68,7 +76,7 @@ export function formatBottleImprovementStatusHint(
   }
 
   if (status === 'applied') {
-    return 'The latest guidance updates have already been applied.'
+    return 'The latest guidance updates have already been applied. Tap Improve guidance again to start a fresh run.'
   }
 
   return 'Tap Improve guidance to create or reuse a run and analyze the saved photos.'

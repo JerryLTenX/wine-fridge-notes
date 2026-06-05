@@ -609,6 +609,10 @@ export function BottleImprovementWorkspace({
   const suggested = run?.suggested_json ?? null
   const hasPhotos = bottle.photos.length > 0
   const defaults = run && suggested ? buildEditableGuidanceDefaults(bottle, run) : null
+  const runStatus = run?.status ?? 'no_run'
+  const shouldStartFreshRun =
+    !run || runStatus === 'failed' || runStatus === 'discarded' || runStatus === 'applied'
+  const canDiscardRun = Boolean(run && ['created', 'analyzing', 'needs_review', 'failed'].includes(run.status))
 
   const improveGuidance = async () => {
     if (improvePending || !hasPhotos) {
@@ -619,9 +623,9 @@ export function BottleImprovementWorkspace({
     setError(null)
 
     try {
-      let targetRunId = run?.id ?? null
+      let targetRunId = shouldStartFreshRun ? null : run?.id ?? null
 
-      if (!targetRunId || run?.status === 'failed' || run?.status === 'discarded') {
+      if (!targetRunId) {
         const response = await fetch(`/api/bottles/${bottle.id}/improvement-runs`, {
           method: 'POST',
         })
@@ -780,7 +784,7 @@ export function BottleImprovementWorkspace({
             >
               View photos
             </Link>
-            {run && !isDiscardedRun ? (
+            {canDiscardRun ? (
               <button
                 type="button"
                 onClick={discardRun}
@@ -1018,6 +1022,8 @@ export function BottleImprovementWorkspace({
             <h3 className="text-lg font-semibold text-slate-50">
               {run.status === 'failed'
                 ? 'Analysis failed - retry'
+                : run.status === 'applied'
+                  ? 'Improvement complete'
                 : run.status === 'analyzing'
                   ? 'Analyzing guidance...'
                   : 'Ready to review suggestions'}

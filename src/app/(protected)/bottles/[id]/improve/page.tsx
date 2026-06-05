@@ -1,9 +1,10 @@
 import Link from 'next/link'
-import { notFound, redirect } from 'next/navigation'
+import { notFound } from 'next/navigation'
 
 import { BottleImprovementWorkspace } from '@/components/bottle-improvement-workspace'
 import {
   getBottleImprovementRunById,
+  getActiveBottleImprovementRun,
   getLatestBottleImprovementRun,
   formatBottleImprovementRunStatus,
 } from '@/lib/bottle-improvements'
@@ -30,15 +31,13 @@ export default async function BottleImprovementPage({
     ? resolvedSearchParams.runId[0] ?? null
     : resolvedSearchParams.runId ?? null
 
-  let run = requestedRunId ? await getBottleImprovementRunById(householdId, requestedRunId) : null
+  const requestedRun = requestedRunId
+    ? await getBottleImprovementRunById(householdId, requestedRunId)
+    : null
+  const activeRun = await getActiveBottleImprovementRun(householdId, bottle.id)
+  const latestRun = requestedRun ?? (await getLatestBottleImprovementRun(householdId, bottle.id))
 
-  if (!run) {
-    run = await getLatestBottleImprovementRun(householdId, bottle.id)
-  }
-
-  if (run?.status === 'applied' || run?.applied_at) {
-    redirect(`/bottles/${bottle.id}`)
-  }
+  const run = activeRun ?? latestRun
 
   const hasPhotos = bottle.photos.length > 0
 
