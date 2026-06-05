@@ -7,6 +7,8 @@ import {
   drinkWindowStatusValues,
   beverageCategoryValues,
   valueBandValues,
+  formatDrinkWindowStatusLabel,
+  formatValueBandLabel,
 } from '@/lib/inventory'
 import type { BottleProfileRecord } from '@/lib/inventory'
 import { initialInventoryActionState } from '@/lib/inventory-action-state'
@@ -110,7 +112,11 @@ function Select({
         {allowBlank ? <option value="">{blankLabel}</option> : null}
         {options.map((option) => (
           <option key={option} value={option}>
-            {option.replaceAll('_', ' ')}
+            {name === 'value_band'
+              ? formatValueBandLabel(option as (typeof valueBandValues)[number])
+              : name === 'drink_window_status'
+                ? formatDrinkWindowStatusLabel(option as (typeof drinkWindowStatusValues)[number])
+                : option.replaceAll('_', ' ')}
           </option>
         ))}
       </select>

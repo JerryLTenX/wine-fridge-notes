@@ -7,9 +7,11 @@ import { PhotoGallery } from '@/components/photo-gallery'
 import {
   buildCompactLocationLabel,
   buildLocationLabel,
+  decisionTagToneClassName,
   displayVintage,
   formatDrinkWindowStatusLabel,
   formatValueBandLabel,
+  normalizeDecisionTag,
   type InventoryLotRecord,
 } from '@/lib/inventory'
 import { getBottleDetail } from '@/lib/inventory'
@@ -18,16 +20,25 @@ import { requireHouseholdId } from '@/lib/household'
 function GuidanceChip({
   label,
   value,
+  tone = 'neutral',
 }: {
   label: string
   value: string | null
+  tone?: 'neutral' | 'drink' | 'value'
 }) {
   if (!value) {
     return null
   }
 
+  const toneClassName =
+    tone === 'drink'
+      ? 'border-emerald-400/20 bg-emerald-400/10 text-emerald-100'
+      : tone === 'value'
+        ? 'border-amber-400/20 bg-amber-400/10 text-amber-100'
+        : 'border-slate-800 bg-slate-950/80 text-slate-300'
+
   return (
-    <div className="rounded-full border border-slate-800 bg-slate-950/80 px-3 py-2 text-xs text-slate-300">
+    <div className={`rounded-full px-3 py-2 text-xs ${toneClassName}`}>
       <span className="text-slate-500">{label}:</span>{' '}
       <span className="font-medium text-slate-100">{value}</span>
     </div>
@@ -60,22 +71,37 @@ function GuidanceChipGroup({
   title: string
   values: string[] | null
 }) {
-  if (!values || values.length === 0) {
+  const normalizedValues = (values ?? [])
+    .map((value) => normalizeDecisionTag(value))
+    .filter((value): value is NonNullable<ReturnType<typeof normalizeDecisionTag>> => Boolean(value))
+
+  if (normalizedValues.length === 0) {
     return null
   }
+
+  const uniqueValues = Array.from(
+    new Map(normalizedValues.map((value) => [value.label.toLowerCase(), value])).values()
+  )
+  const visibleValues = uniqueValues.slice(0, 4)
+  const moreCount = Math.max(0, uniqueValues.length - visibleValues.length)
 
   return (
     <div className="space-y-2">
       <p className="text-[11px] uppercase tracking-[0.18em] text-slate-500">{title}</p>
       <div className="flex flex-wrap gap-2">
-        {values.map((value) => (
+        {visibleValues.map((value) => (
           <span
-            key={value}
-            className="rounded-full border border-slate-700 bg-slate-950/80 px-3 py-1.5 text-xs font-medium text-slate-200"
+            key={value.label}
+            className={`rounded-full px-3 py-1.5 text-xs font-medium ${decisionTagToneClassName(value.category)}`}
           >
-            {value}
+            {value.label}
           </span>
         ))}
+        {moreCount > 0 ? (
+          <span className="rounded-full border border-slate-700 bg-slate-950/80 px-3 py-1.5 text-xs font-medium text-slate-400">
+            +{moreCount} more
+          </span>
+        ) : null}
       </div>
     </div>
   )
@@ -252,10 +278,15 @@ export default async function BottleDetailPage({
             </div>
 
             <div className="flex flex-wrap gap-2">
-              <GuidanceChip label="Value band" value={formatValueBandLabel(bottle.value_band)} />
+              <GuidanceChip
+                label="Value band"
+                value={formatValueBandLabel(bottle.value_band)}
+                tone="value"
+              />
               <GuidanceChip
                 label="Drink window"
                 value={formatDrinkWindowStatusLabel(bottle.drink_window_status)}
+                tone="drink"
               />
             </div>
 

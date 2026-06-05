@@ -341,15 +341,185 @@ export function formatDrinkWindowStatusLabel(
 ) {
   switch (value) {
     case 'drink_now':
-      return 'Drink now'
+      return 'In window'
     case 'drink_soon':
-      return 'Drink soon'
+      return 'Nearing peak'
     case 'hold':
       return 'Hold'
     case 'past_peak':
       return 'Past peak'
     default:
-      return 'Unknown'
+      return 'Window unknown'
+  }
+}
+
+export type DecisionTagCategory =
+  | 'food'
+  | 'occasion'
+  | 'serving_style'
+  | 'generic'
+  | 'unknown'
+
+export type DecisionTagDisplay = {
+  label: string
+  category: DecisionTagCategory
+}
+
+function normalizeDecisionTagKey(value: string) {
+  return value
+    .trim()
+    .toLowerCase()
+    .replace(/[_-]+/g, ' ')
+    .replace(/[^\w\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+function titleCaseDecisionTag(value: string) {
+  return value
+    .split(' ')
+    .map((word) => {
+      if (word === 'bbq') {
+        return 'BBQ'
+      }
+
+      if (!word) {
+        return word
+      }
+
+      return `${word[0].toUpperCase()}${word.slice(1)}`
+    })
+    .join(' ')
+}
+
+function decisionTagLabelFromKey(key: string) {
+  const compactKey = key.replace(/\s+/g, ' ').trim()
+
+  switch (compactKey) {
+    case 'special dinner':
+    case 'special occassion':
+    case 'special occasion':
+    case 'special occasions':
+      return { label: 'Special occasion', category: 'occasion' as const }
+    case 'pairing red meat':
+    case 'red meat':
+    case 'beef':
+    case 'steak':
+    case 'braised beef':
+      return { label: 'Beef', category: 'food' as const }
+    case 'bbq':
+    case 'barbecue':
+    case 'grilled meats':
+      return { label: 'BBQ', category: 'food' as const }
+    case 'decant':
+    case 'decanting':
+      return { label: 'Decant', category: 'serving_style' as const }
+    case 'mature drinking':
+    case 'aged':
+    case 'aging':
+      return { label: 'Aged', category: 'serving_style' as const }
+    case 'aging potential':
+    case 'cellaring':
+    case 'cellarable':
+      return { label: 'Cellarable', category: 'serving_style' as const }
+    case 'full bodied':
+    case 'full-bodied':
+    case 'bold':
+      return { label: 'Full-bodied', category: 'serving_style' as const }
+    case 'light bodied':
+    case 'light-bodied':
+    case 'light':
+      return { label: 'Light-bodied', category: 'serving_style' as const }
+    case 'gift':
+    case 'gifting':
+      return { label: 'Gift', category: 'occasion' as const }
+    case 'dinner':
+    case 'dinner party':
+      return { label: 'Dinner', category: 'occasion' as const }
+    case 'casual dinner':
+      return { label: 'Casual dinner', category: 'occasion' as const }
+    case 'nice dinner':
+      return { label: 'Nice dinner', category: 'occasion' as const }
+    case 'celebration':
+    case 'celebratory':
+      return { label: 'Celebration', category: 'occasion' as const }
+    case 'winter':
+    case 'cold weather':
+      return { label: 'Winter', category: 'occasion' as const }
+    case 'cheese':
+      return { label: 'Cheese', category: 'food' as const }
+    case 'pasta':
+      return { label: 'Pasta', category: 'food' as const }
+    case 'seafood':
+      return { label: 'Seafood', category: 'food' as const }
+    case 'spicy food':
+      return { label: 'Spicy food', category: 'food' as const }
+    case 'dessert':
+      return { label: 'Dessert', category: 'food' as const }
+    case 'roast meats':
+      return { label: 'Roast meats', category: 'food' as const }
+    case 'lamb':
+      return { label: 'Lamb', category: 'food' as const }
+    case 'pork':
+      return { label: 'Pork', category: 'food' as const }
+    case 'chill':
+    case 'chilled':
+      return { label: 'Chill', category: 'serving_style' as const }
+    default:
+      return null
+  }
+}
+
+export function normalizeDecisionTag(value: string): DecisionTagDisplay | null {
+  const key = normalizeDecisionTagKey(value)
+
+  if (!key) {
+    return null
+  }
+
+  const canonical = decisionTagLabelFromKey(key)
+
+  if (canonical) {
+    return canonical
+  }
+
+  return {
+    label: titleCaseDecisionTag(key),
+    category: 'generic',
+  }
+}
+
+export function decisionTagToneClassName(category: DecisionTagCategory) {
+  switch (category) {
+    case 'food':
+      return 'border-emerald-400/20 bg-emerald-400/10 text-emerald-100'
+    case 'occasion':
+      return 'border-amber-400/20 bg-amber-400/10 text-amber-100'
+    case 'serving_style':
+      return 'border-sky-400/20 bg-sky-400/10 text-sky-100'
+    case 'generic':
+      return 'border-slate-700 bg-slate-950/80 text-slate-200'
+    case 'unknown':
+      return 'border-slate-700 bg-slate-950/80 text-slate-400'
+  }
+}
+
+export function buildDecisionTags(
+  bottle: Pick<BottleProfileRecord, 'food_pairings' | 'good_for_tags'>,
+  limit = 4
+) {
+  const prioritizedTags = [
+    ...(bottle.good_for_tags ?? []),
+    ...(bottle.food_pairings ?? []),
+  ]
+    .map((tag) => normalizeDecisionTag(tag))
+    .filter((tag): tag is DecisionTagDisplay => Boolean(tag))
+
+  const uniqueTags = Array.from(new Map(prioritizedTags.map((tag) => [tag.label.toLowerCase(), tag])).values())
+
+  return {
+    tags: uniqueTags.slice(0, limit),
+    moreCount: Math.max(0, uniqueTags.length - limit),
   }
 }
 
@@ -382,25 +552,6 @@ export function buildCompactLocationLabel(
   const positionLabel = lot.position ? `, ${lot.position}` : ''
 
   return `${zoneLabel} shelf ${shelfLabel}${positionLabel}`
-}
-
-export function buildDecisionTags(
-  bottle: Pick<BottleProfileRecord, 'food_pairings' | 'good_for_tags'>,
-  limit = 4
-) {
-  const prioritizedTags = [
-    ...(bottle.good_for_tags ?? []),
-    ...(bottle.food_pairings ?? []),
-  ]
-    .map((tag) => tag.trim())
-    .filter((tag) => tag.length > 0)
-
-  const uniqueTags = Array.from(new Set(prioritizedTags))
-
-  return {
-    tags: uniqueTags.slice(0, limit),
-    moreCount: Math.max(0, uniqueTags.length - limit),
-  }
 }
 
 // TODO(backlog): cellar/fridge zone temperature settings could refine future drink-window guidance.

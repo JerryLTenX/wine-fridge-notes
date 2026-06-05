@@ -463,6 +463,7 @@ export function buildBottleImprovementMessages({
     'For value_band use: everyday, nice_casual, nice_dinner_gift, special, very_special, unknown.',
     'For drink_window_status use: drink_now, drink_soon, hold, past_peak, unknown.',
     'For food_pairings and good_for_tags, return JSON arrays of short strings, not comma-separated strings.',
+    'Prefer canonical tags like Beef, Lamb, Pork, BBQ, Roast meats, Pasta, Cheese, Seafood, Spicy food, Dessert, Dinner, Casual dinner, Nice dinner, Special occasion, Gift, Celebration, Winter, Decant, Chill, Full-bodied, Light-bodied, Aged, Cellarable.',
     'Keep all text compact: reasoning_summary 1 to 3 short sentences max, drink_window_note and serving_notes to one short sentence, warnings concise, and confidence_summary.notes to at most 3 short bullets.',
     'Keep arrays short: 3 to 6 food pairings or tags max, with the shortest useful labels.',
     'Do not auto-change producer, bottle_name, vintage, beverage_category, region_country, or grape_varietal_style. If those seem wrong, place them only in optional_identity_warnings.',

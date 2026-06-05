@@ -1068,6 +1068,7 @@ export function buildDraftAnalysisMessages({
     'Use value_band from: everyday, nice_casual, nice_dinner_gift, special, very_special, unknown.',
     'Use drink_window_status from: drink_now, drink_soon, hold, past_peak, unknown.',
     'For food_pairings and good_for_tags, return JSON arrays of short strings, not comma-separated strings.',
+    'Prefer canonical tags like Beef, Lamb, Pork, BBQ, Roast meats, Pasta, Cheese, Seafood, Spicy food, Dessert, Dinner, Casual dinner, Nice dinner, Special occasion, Gift, Celebration, Winter, Decant, Chill, Full-bodied, Light-bodied, Aged, Cellarable.',
     'Keep all text compact: plain_english_take 1 to 3 short sentences max, drink_window_note and serving_notes to one short sentence, warnings concise, and confidence_summary.notes to at most 3 short bullets.',
     'Keep arrays short: 3 to 6 food pairings or tags max, with the shortest useful labels.',
     'If the bottle is non-vintage, set vintage.value to null and note that it is NV or non-vintage.',

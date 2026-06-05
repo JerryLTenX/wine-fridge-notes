@@ -7,6 +7,7 @@ import {
   displayVintage,
   formatDrinkWindowStatusLabel,
   formatValueBandLabel,
+  decisionTagToneClassName,
   type BottleSummary,
 } from '@/lib/inventory'
 
@@ -27,6 +28,23 @@ function drinkStatusToneClass(status: string | null) {
 
 function neutralChipClassName() {
   return 'border border-slate-700 bg-slate-950/80 text-slate-200'
+}
+
+function valueBandToneClass(value: string | null) {
+  switch (value) {
+    case 'everyday':
+      return 'border-slate-700 bg-slate-950/80 text-slate-200'
+    case 'nice_casual':
+      return 'border-sky-400/20 bg-sky-400/10 text-sky-100'
+    case 'nice_dinner_gift':
+      return 'border-amber-400/20 bg-amber-400/10 text-amber-100'
+    case 'special':
+      return 'border-fuchsia-400/20 bg-fuchsia-400/10 text-fuchsia-100'
+    case 'very_special':
+      return 'border-rose-400/20 bg-rose-400/10 text-rose-100'
+    default:
+      return 'border-slate-700 bg-slate-950/80 text-slate-300'
+  }
 }
 
 function BottleCard({ bottle }: { bottle: BottleSummary }) {
@@ -81,7 +99,7 @@ function BottleCard({ bottle }: { bottle: BottleSummary }) {
           <span className={`rounded-full px-2.5 py-1 ${drinkStatusToneClass(bottle.drink_window_status)}`}>
             {formatDrinkWindowStatusLabel(bottle.drink_window_status)}
           </span>
-          <span className={`rounded-full px-2.5 py-1 ${neutralChipClassName()}`}>
+          <span className={`rounded-full px-2.5 py-1 ${valueBandToneClass(bottle.value_band)}`}>
             {formatValueBandLabel(bottle.value_band)}
           </span>
           <span className={`rounded-full px-2.5 py-1 ${neutralChipClassName()}`}>
@@ -96,10 +114,10 @@ function BottleCard({ bottle }: { bottle: BottleSummary }) {
           <div className="flex flex-wrap gap-2 text-[11px] font-medium text-slate-200">
             {decisionTags.tags.map((tag) => (
               <span
-                key={tag}
-                className="rounded-full border border-slate-800 bg-slate-950/70 px-2.5 py-1"
+                key={tag.label}
+                className={`rounded-full px-2.5 py-1 ${decisionTagToneClassName(tag.category)}`}
               >
-                {tag}
+                {tag.label}
               </span>
             ))}
             {decisionTags.moreCount > 0 ? (

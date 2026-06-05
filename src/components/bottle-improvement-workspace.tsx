@@ -10,6 +10,8 @@ import {
   drinkWindowStatusValues,
   valueBandValues,
   type BottleDetail,
+  formatDrinkWindowStatusLabel,
+  formatValueBandLabel,
 } from '@/lib/inventory'
 import type {
   BottleImprovementRunRecord,
@@ -40,7 +42,15 @@ function chooseListValue(suggested: string[] | null | undefined, current: string
   return current ?? []
 }
 
-function statusLabel(value: string) {
+function statusLabel(name: string, value: string) {
+  if (name === 'value_band') {
+    return formatValueBandLabel(value as (typeof valueBandValues)[number])
+  }
+
+  if (name === 'drink_window_status') {
+    return formatDrinkWindowStatusLabel(value as (typeof drinkWindowStatusValues)[number])
+  }
+
   return value.replaceAll('_', ' ')
 }
 
@@ -229,6 +239,7 @@ function GuidanceSelectEditor({
   defaultValue,
   error,
   help,
+  displayKind = 'raw',
 }: {
   title: string
   name: string
@@ -238,6 +249,7 @@ function GuidanceSelectEditor({
   defaultValue: string
   error?: string
   help?: string
+  displayKind?: 'raw' | 'value_band' | 'drink_window_status'
 }) {
   const currentValue = current ?? ''
   const suggestedValue = suggested ?? ''
@@ -245,6 +257,17 @@ function GuidanceSelectEditor({
   const initialMode: FieldMode = hasSuggestion ? 'suggestion' : currentValue ? 'current' : 'edit'
   const [mode, setMode] = useState<FieldMode>(initialMode)
   const [value, setValue] = useState(defaultValue)
+  const formatDisplayValue = (nextValue: string) => {
+    if (displayKind === 'value_band') {
+      return formatValueBandLabel(nextValue as (typeof valueBandValues)[number])
+    }
+
+    if (displayKind === 'drink_window_status') {
+      return formatDrinkWindowStatusLabel(nextValue as (typeof drinkWindowStatusValues)[number])
+    }
+
+    return nextValue
+  }
 
   const applyMode = (nextMode: FieldMode) => {
     setMode(nextMode)
@@ -262,8 +285,8 @@ function GuidanceSelectEditor({
   return (
     <FieldShell
       title={title}
-      current={currentValue || 'Not set'}
-      suggested={hasSuggestion ? suggestedValue : 'No change suggested'}
+      current={currentValue ? formatDisplayValue(currentValue) : 'Not set'}
+      suggested={hasSuggestion ? formatDisplayValue(suggestedValue) : 'No change suggested'}
       note={help}
     >
       <ModeRow mode={mode} onModeChange={applyMode} hasSuggestion={hasSuggestion} />
@@ -286,7 +309,7 @@ function GuidanceSelectEditor({
         <option value="">Not set</option>
         {options.map((option) => (
           <option key={option} value={option}>
-            {statusLabel(option)}
+            {statusLabel(name, option)}
           </option>
         ))}
       </select>
@@ -895,25 +918,27 @@ export function BottleImprovementWorkspace({
 
             <div className="grid gap-3 md:grid-cols-2">
               <GuidanceSelectEditor
-                title="Value band"
-                name="value_band"
-                options={valueBandValues}
-                current={bottle.value_band}
-                suggested={suggested.suggested_profile_updates.value_band.value}
-                defaultValue={defaults.value_band}
-                error={fieldErrors.value_band}
-                help="Pick the final value after comparing current and suggested."
-              />
-              <GuidanceSelectEditor
-                title="Drink window"
-                name="drink_window_status"
-                options={drinkWindowStatusValues}
-                current={bottle.drink_window_status}
-                suggested={suggested.suggested_profile_updates.drink_window_status.value}
-                defaultValue={defaults.drink_window_status}
-                error={fieldErrors.drink_window_status}
-                help="Choose how soon the bottle should be opened."
-              />
+              title="Value band"
+              name="value_band"
+              options={valueBandValues}
+              current={bottle.value_band}
+              suggested={suggested.suggested_profile_updates.value_band.value}
+              defaultValue={defaults.value_band}
+              error={fieldErrors.value_band}
+              help="Pick the final value after comparing current and suggested."
+              displayKind="value_band"
+            />
+            <GuidanceSelectEditor
+              title="Drink window"
+              name="drink_window_status"
+              options={drinkWindowStatusValues}
+              current={bottle.drink_window_status}
+              suggested={suggested.suggested_profile_updates.drink_window_status.value}
+              defaultValue={defaults.drink_window_status}
+              error={fieldErrors.drink_window_status}
+              help="Choose how soon the bottle should be opened."
+              displayKind="drink_window_status"
+            />
             </div>
 
             <GuidanceTextEditor
