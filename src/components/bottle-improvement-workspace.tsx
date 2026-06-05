@@ -11,22 +11,17 @@ import {
   valueBandValues,
   type BottleDetail,
 } from '@/lib/inventory'
-import type { BottleImprovementRunRecord } from '@/lib/bottle-improvements'
+import type {
+  BottleImprovementRunRecord,
+} from '@/lib/bottle-improvements'
+import {
+  formatBottleImprovementPrimaryActionLabel,
+  formatBottleImprovementRunStatus,
+  formatBottleImprovementStatusHint,
+} from '@/lib/bottle-improvements'
 
-function statusLabel(value: string) {
-  return value.replaceAll('_', ' ')
-}
-
-function displayValue(value: string | number | null | undefined) {
-  if (value === null || value === undefined || value === '') {
-    return 'Not set'
-  }
-
-  return String(value)
-}
-
-function joinLines(values: string[] | null | undefined) {
-  return (values ?? []).join('\n')
+function joinList(values: string[] | null | undefined) {
+  return (values ?? []).join(', ')
 }
 
 function photoRoleLabel(value: string) {
@@ -44,6 +39,12 @@ function chooseListValue(suggested: string[] | null | undefined, current: string
 
   return current ?? []
 }
+
+function statusLabel(value: string) {
+  return value.replaceAll('_', ' ')
+}
+
+type FieldMode = 'current' | 'suggestion' | 'edit'
 
 function Chip({
   label,
@@ -64,7 +65,34 @@ function Chip({
   )
 }
 
-function ComparisonCard({
+function ModePill({
+  label,
+  active,
+  disabled = false,
+  onClick,
+}: {
+  label: string
+  active: boolean
+  disabled?: boolean
+  onClick: () => void
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      className={`inline-flex min-h-9 items-center justify-center rounded-full px-3 text-xs font-medium transition ${
+        active
+          ? 'border border-amber-300/40 bg-amber-300/10 text-amber-100'
+          : 'border border-slate-800 bg-slate-950/80 text-slate-300 hover:border-amber-300/30 hover:text-amber-100'
+      } disabled:cursor-not-allowed disabled:opacity-60`}
+    >
+      {label}
+    </button>
+  )
+}
+
+function FieldShell({
   title,
   current,
   suggested,
@@ -79,11 +107,9 @@ function ComparisonCard({
 }) {
   return (
     <article className="space-y-3 rounded-[1.35rem] border border-slate-800/80 bg-slate-950/70 p-4">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-        <div className="space-y-1">
-          <p className="text-sm font-semibold text-slate-50">{title}</p>
-          {note ? <p className="text-xs leading-5 text-slate-500">{note}</p> : null}
-        </div>
+      <div className="space-y-1">
+        <p className="text-sm font-semibold text-slate-50">{title}</p>
+        {note ? <p className="text-xs leading-5 text-slate-500">{note}</p> : null}
       </div>
 
       <div className="grid gap-2 sm:grid-cols-2">
@@ -102,48 +128,160 @@ function ComparisonCard({
   )
 }
 
-function LabelValueComparison({
-  label,
-  current,
-  suggested,
+function ModeRow({
+  mode,
+  onModeChange,
+  hasSuggestion,
 }: {
-  label: string
-  current: string | null
-  suggested: string | null
+  mode: FieldMode
+  onModeChange: (mode: FieldMode) => void
+  hasSuggestion: boolean
 }) {
   return (
-    <div className="rounded-2xl border border-slate-800 bg-slate-950/80 px-3 py-2">
-      <p className="text-[11px] uppercase tracking-[0.18em] text-slate-500">{label}</p>
-      <div className="mt-1 flex flex-wrap gap-2 text-xs">
-        <span className="rounded-full border border-slate-700 bg-slate-950 px-2.5 py-1 text-slate-300">
-          Current: {current ?? 'Not set'}
-        </span>
-        <span className="rounded-full border border-amber-400/20 bg-amber-400/10 px-2.5 py-1 text-amber-100">
-          Suggested: {suggested ?? 'Not set'}
-        </span>
-      </div>
+    <div className="flex flex-wrap gap-2">
+      <ModePill label="Keep current" active={mode === 'current'} onClick={() => onModeChange('current')} />
+      <ModePill
+        label="Use suggestion"
+        active={mode === 'suggestion'}
+        disabled={!hasSuggestion}
+        onClick={() => onModeChange('suggestion')}
+      />
+      <ModePill label="Edit final" active={mode === 'edit'} onClick={() => onModeChange('edit')} />
     </div>
   )
 }
 
-function Select({
-  label,
+function GuidanceTextEditor({
+  title,
+  name,
+  current,
+  suggested,
+  defaultValue,
+  error,
+  help,
+  rows = 3,
+}: {
+  title: string
+  name: string
+  current: string | null
+  suggested: string | null
+  defaultValue: string
+  error?: string
+  help?: string
+  rows?: number
+}) {
+  const currentValue = current ?? ''
+  const suggestedValue = suggested ?? ''
+  const hasSuggestion = suggestedValue.trim().length > 0
+  const initialMode: FieldMode = hasSuggestion ? 'suggestion' : currentValue ? 'current' : 'edit'
+  const [mode, setMode] = useState<FieldMode>(initialMode)
+  const [value, setValue] = useState(defaultValue)
+
+  const applyMode = (nextMode: FieldMode) => {
+    setMode(nextMode)
+
+    if (nextMode === 'current') {
+      setValue(currentValue)
+      return
+    }
+
+    if (nextMode === 'suggestion') {
+      setValue(hasSuggestion ? suggestedValue : currentValue)
+    }
+  }
+
+  return (
+    <FieldShell
+      title={title}
+      current={currentValue || 'Not set'}
+      suggested={hasSuggestion ? suggestedValue : 'No change suggested'}
+      note={help}
+    >
+      <ModeRow mode={mode} onModeChange={applyMode} hasSuggestion={hasSuggestion} />
+      <textarea
+        name={name}
+        rows={rows}
+        value={value}
+        onChange={(event) => {
+          const nextValue = event.target.value
+          setValue(nextValue)
+          if (nextValue === currentValue) {
+            setMode('current')
+          } else if (nextValue === suggestedValue) {
+            setMode('suggestion')
+          } else {
+            setMode('edit')
+          }
+        }}
+        className="mt-3 w-full rounded-2xl border border-slate-700/80 bg-slate-950/80 px-4 py-3 text-sm text-slate-100 outline-none transition focus:border-amber-300/60 focus:ring-2 focus:ring-amber-300/20"
+      />
+      {error ? <p className="mt-1 text-xs text-rose-300">{error}</p> : null}
+    </FieldShell>
+  )
+}
+
+function GuidanceSelectEditor({
+  title,
   name,
   options,
+  current,
+  suggested,
   defaultValue,
+  error,
+  help,
 }: {
-  label: string
+  title: string
   name: string
   options: readonly string[]
+  current: string | null
+  suggested: string | null
   defaultValue: string
+  error?: string
+  help?: string
 }) {
+  const currentValue = current ?? ''
+  const suggestedValue = suggested ?? ''
+  const hasSuggestion = suggestedValue.trim().length > 0
+  const initialMode: FieldMode = hasSuggestion ? 'suggestion' : currentValue ? 'current' : 'edit'
+  const [mode, setMode] = useState<FieldMode>(initialMode)
+  const [value, setValue] = useState(defaultValue)
+
+  const applyMode = (nextMode: FieldMode) => {
+    setMode(nextMode)
+
+    if (nextMode === 'current') {
+      setValue(currentValue)
+      return
+    }
+
+    if (nextMode === 'suggestion') {
+      setValue(hasSuggestion ? suggestedValue : currentValue)
+    }
+  }
+
   return (
-    <label className="block">
-      <span className="text-sm font-medium text-slate-200">{label}</span>
+    <FieldShell
+      title={title}
+      current={currentValue || 'Not set'}
+      suggested={hasSuggestion ? suggestedValue : 'No change suggested'}
+      note={help}
+    >
+      <ModeRow mode={mode} onModeChange={applyMode} hasSuggestion={hasSuggestion} />
       <select
         name={name}
-        defaultValue={defaultValue}
-        className="mt-2 w-full rounded-2xl border border-slate-700/80 bg-slate-950/80 px-4 py-3 text-sm text-slate-100 outline-none transition focus:border-amber-300/60 focus:ring-2 focus:ring-amber-300/20"
+        value={value}
+        onChange={(event) => {
+          const nextValue = event.target.value
+          setValue(nextValue)
+          if (nextValue === currentValue) {
+            setMode('current')
+          } else if (nextValue === suggestedValue) {
+            setMode('suggestion')
+          } else {
+            setMode('edit')
+          }
+        }}
+        className="mt-3 w-full rounded-2xl border border-slate-700/80 bg-slate-950/80 px-4 py-3 text-sm text-slate-100 outline-none transition focus:border-amber-300/60 focus:ring-2 focus:ring-amber-300/20"
       >
         <option value="">Not set</option>
         {options.map((option) => (
@@ -152,31 +290,125 @@ function Select({
           </option>
         ))}
       </select>
-    </label>
+      {error ? <p className="mt-1 text-xs text-rose-300">{error}</p> : null}
+    </FieldShell>
   )
 }
 
-function Textarea({
-  label,
+function GuidanceListEditor({
+  title,
   name,
+  current,
+  suggested,
   defaultValue,
-  rows = 3,
+  error,
+  help,
 }: {
-  label: string
+  title: string
   name: string
+  current: string[] | null
+  suggested: string[] | null
   defaultValue: string
-  rows?: number
+  error?: string
+  help?: string
 }) {
+  const currentValue = (current ?? []).join(', ')
+  const suggestedValue = (suggested ?? []).join(', ')
+  const hasSuggestion = suggestedValue.trim().length > 0
+  const initialMode: FieldMode = hasSuggestion ? 'suggestion' : currentValue ? 'current' : 'edit'
+  const [mode, setMode] = useState<FieldMode>(initialMode)
+  const [value, setValue] = useState(defaultValue)
+
+  const applyMode = (nextMode: FieldMode) => {
+    setMode(nextMode)
+
+    if (nextMode === 'current') {
+      setValue(currentValue)
+      return
+    }
+
+    if (nextMode === 'suggestion') {
+      setValue(hasSuggestion ? suggestedValue : currentValue)
+    }
+  }
+
   return (
-    <label className="block">
-      <span className="text-sm font-medium text-slate-200">{label}</span>
+    <FieldShell
+      title={title}
+      current={currentValue || 'Not set'}
+      suggested={hasSuggestion ? suggestedValue : 'No change suggested'}
+      note={help}
+    >
+      <ModeRow mode={mode} onModeChange={applyMode} hasSuggestion={hasSuggestion} />
       <textarea
         name={name}
-        rows={rows}
-        defaultValue={defaultValue}
-        className="mt-2 w-full rounded-2xl border border-slate-700/80 bg-slate-950/80 px-4 py-3 text-sm text-slate-100 outline-none transition focus:border-amber-300/60 focus:ring-2 focus:ring-amber-300/20"
+        rows={4}
+        value={value}
+        onChange={(event) => {
+          const nextValue = event.target.value
+          setValue(nextValue)
+          if (nextValue === currentValue) {
+            setMode('current')
+          } else if (nextValue === suggestedValue) {
+            setMode('suggestion')
+          } else {
+            setMode('edit')
+          }
+        }}
+        className="mt-3 w-full rounded-2xl border border-slate-700/80 bg-slate-950/80 px-4 py-3 text-sm text-slate-100 outline-none transition focus:border-amber-300/60 focus:ring-2 focus:ring-amber-300/20"
       />
-    </label>
+      {error ? <p className="mt-1 text-xs text-rose-300">{error}</p> : null}
+    </FieldShell>
+  )
+}
+
+function IdentityWarningCard({
+  label,
+  current,
+  suggested,
+  confidence,
+  notes,
+  ambiguous,
+}: {
+  label: string
+  current: string
+  suggested: string | null
+  confidence: string
+  notes: string | null | undefined
+  ambiguous: boolean
+}) {
+  const shouldShow =
+    Boolean(suggested) ||
+    Boolean(notes) ||
+    ambiguous ||
+    confidence === 'low' ||
+    confidence === 'medium'
+
+  if (!shouldShow) {
+    return null
+  }
+
+  return (
+    <article className="rounded-2xl border border-slate-800 bg-slate-950/80 p-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <p className="text-sm font-medium text-slate-100">{label}</p>
+        <span className="rounded-full border border-slate-700 bg-slate-950 px-2.5 py-1 text-[11px] font-medium text-slate-300">
+          {confidence}
+        </span>
+      </div>
+      <div className="mt-2 flex flex-wrap gap-2 text-xs">
+        <span className="rounded-full border border-slate-700 bg-slate-950 px-2.5 py-1 text-slate-300">
+          Current: {current}
+        </span>
+        <span className="rounded-full border border-amber-400/20 bg-amber-400/10 px-2.5 py-1 text-amber-100">
+          {suggested ? `Suggested: ${suggested}` : 'No change suggested'}
+        </span>
+      </div>
+      {notes ? <p className="mt-2 text-sm leading-6 text-slate-400">{notes}</p> : null}
+      {ambiguous ? (
+        <p className="mt-2 text-xs leading-5 text-amber-200/80">This field looks ambiguous.</p>
+      ) : null}
+    </article>
   )
 }
 
@@ -216,8 +448,8 @@ function buildEditableGuidanceDefaults(
     drink_window_status: drinkWindowStatus ?? '',
     drink_window_note: drinkWindowNote ?? '',
     serving_notes: servingNotes ?? '',
-    food_pairings: joinLines(foodPairings),
-    good_for_tags: joinLines(goodForTags),
+    food_pairings: joinList(foodPairings),
+    good_for_tags: joinList(goodForTags),
     plain_english_take: plainEnglishTake ?? '',
   }
 }
@@ -243,7 +475,11 @@ function statusTone(status: BottleImprovementRunRecord['status']) {
 }
 
 function identityWatchLabel(value: string | number | null | undefined) {
-  return displayValue(value)
+  if (value === null || value === undefined || value === '') {
+    return 'Not set'
+  }
+
+  return typeof value === 'number' ? String(value) : value.replaceAll('_', ' ')
 }
 
 function warningList({
@@ -254,8 +490,76 @@ function warningList({
   run: BottleImprovementRunRecord
 }) {
   const identity = run.suggested_json?.optional_identity_warnings
+  const fields = identity
+    ? [
+        {
+          label: 'Producer',
+          current: identityWatchLabel(bottle.producer),
+          suggested: identity.producer?.value ? identityWatchLabel(identity.producer.value) : null,
+          confidence: identity.producer?.confidence ?? 'unknown',
+          notes: identity.producer?.notes,
+          ambiguous: Boolean(identity.producer?.ambiguous),
+        },
+        {
+          label: 'Bottle name',
+          current: identityWatchLabel(bottle.bottle_name),
+          suggested: identity.bottle_name?.value ? identityWatchLabel(identity.bottle_name.value) : null,
+          confidence: identity.bottle_name?.confidence ?? 'unknown',
+          notes: identity.bottle_name?.notes,
+          ambiguous: Boolean(identity.bottle_name?.ambiguous),
+        },
+        {
+          label: 'Vintage',
+          current: identityWatchLabel(bottle.vintage),
+          suggested:
+            identity.vintage?.value === null || identity.vintage?.value === undefined
+              ? null
+              : identityWatchLabel(identity.vintage.value),
+          confidence: identity.vintage?.confidence ?? 'unknown',
+          notes: identity.vintage?.notes,
+          ambiguous: Boolean(identity.vintage?.ambiguous),
+        },
+        {
+          label: 'Beverage type',
+          current: identityWatchLabel(bottle.beverage_category),
+          suggested: identity.beverage_category?.value
+            ? identityWatchLabel(identity.beverage_category.value)
+            : null,
+          confidence: identity.beverage_category?.confidence ?? 'unknown',
+          notes: identity.beverage_category?.notes,
+          ambiguous: Boolean(identity.beverage_category?.ambiguous),
+        },
+        {
+          label: 'Region / country',
+          current: identityWatchLabel(bottle.region_country),
+          suggested: identity.region_country?.value ? identityWatchLabel(identity.region_country.value) : null,
+          confidence: identity.region_country?.confidence ?? 'unknown',
+          notes: identity.region_country?.notes,
+          ambiguous: Boolean(identity.region_country?.ambiguous),
+        },
+        {
+          label: 'Varietal / style',
+          current: identityWatchLabel(bottle.grape_varietal_style),
+          suggested: identity.grape_varietal_style?.value
+            ? identityWatchLabel(identity.grape_varietal_style.value)
+            : null,
+          confidence: identity.grape_varietal_style?.confidence ?? 'unknown',
+          notes: identity.grape_varietal_style?.notes,
+          ambiguous: Boolean(identity.grape_varietal_style?.ambiguous),
+        },
+      ]
+    : []
 
-  if (!identity) {
+  const visibleFields = fields.filter(
+    (field) =>
+      Boolean(field.suggested) ||
+      Boolean(field.notes) ||
+      field.ambiguous ||
+      field.confidence === 'low' ||
+      field.confidence === 'medium'
+  )
+
+  if (visibleFields.length === 0) {
     return null
   }
 
@@ -263,46 +567,26 @@ function warningList({
     <section className="space-y-3 rounded-[1.35rem] border border-slate-800/80 bg-slate-950/70 p-4">
       <div className="space-y-1">
         <p className="text-xs font-semibold uppercase tracking-[0.24em] text-amber-300/80">
-          Identity watch
+          Identity check
         </p>
-        <h3 className="text-base font-semibold text-slate-50">Suggestions only</h3>
+        <h3 className="text-base font-semibold text-slate-50">Only review these if something looks off</h3>
         <p className="text-sm leading-6 text-slate-400">
-          These fields are not auto-applied here. Use them as a caution list before making manual
-          edits elsewhere.
+          These fields are warnings only. We never apply them automatically in this flow.
         </p>
       </div>
 
       <div className="grid gap-2 sm:grid-cols-2">
-        <LabelValueComparison
-          label="Producer"
-          current={identityWatchLabel(bottle.producer)}
-          suggested={identityWatchLabel(identity.producer?.value)}
-        />
-        <LabelValueComparison
-          label="Bottle name"
-          current={identityWatchLabel(bottle.bottle_name)}
-          suggested={identityWatchLabel(identity.bottle_name?.value)}
-        />
-        <LabelValueComparison
-          label="Vintage"
-          current={identityWatchLabel(bottle.vintage)}
-          suggested={identityWatchLabel(identity.vintage?.value)}
-        />
-        <LabelValueComparison
-          label="Category"
-          current={identityWatchLabel(bottle.beverage_category)}
-          suggested={identityWatchLabel(identity.beverage_category?.value)}
-        />
-        <LabelValueComparison
-          label="Region / country"
-          current={identityWatchLabel(bottle.region_country)}
-          suggested={identityWatchLabel(identity.region_country?.value)}
-        />
-        <LabelValueComparison
-          label="Varietal / style"
-          current={identityWatchLabel(bottle.grape_varietal_style)}
-          suggested={identityWatchLabel(identity.grape_varietal_style?.value)}
-        />
+        {visibleFields.map((field) => (
+          <IdentityWarningCard
+            key={field.label}
+            label={field.label}
+            current={field.current}
+            suggested={field.suggested}
+            confidence={field.confidence}
+            notes={field.notes}
+            ambiguous={field.ambiguous}
+          />
+        ))}
       </div>
     </section>
   )
@@ -316,8 +600,7 @@ export function BottleImprovementWorkspace({
   run: BottleImprovementRunRecord | null
 }) {
   const router = useRouter()
-  const [startPending, setStartPending] = useState(false)
-  const [analyzePending, setAnalyzePending] = useState(false)
+  const [improvePending, setImprovePending] = useState(false)
   const [discardPending, setDiscardPending] = useState(false)
   const [applyPending, setApplyPending] = useState(false)
   const [error, setError] = useState<string | null>(run?.analysis_error ?? null)
@@ -327,50 +610,38 @@ export function BottleImprovementWorkspace({
   const hasPhotos = bottle.photos.length > 0
   const defaults = run && suggested ? buildEditableGuidanceDefaults(bottle, run) : null
 
-  const startOrRetryImprovement = async () => {
-    if (startPending || !hasPhotos) {
+  const improveGuidance = async () => {
+    if (improvePending || !hasPhotos) {
       return
     }
 
-    setStartPending(true)
+    setImprovePending(true)
     setError(null)
 
     try {
-      const response = await fetch(`/api/bottles/${bottle.id}/improvement-runs`, {
-        method: 'POST',
-      })
+      let targetRunId = run?.id ?? null
 
-      const payload = (await response.json().catch(() => null)) as
-        | { error?: string; run_id?: string }
-        | null
+      if (!targetRunId || run?.status === 'failed' || run?.status === 'discarded') {
+        const response = await fetch(`/api/bottles/${bottle.id}/improvement-runs`, {
+          method: 'POST',
+        })
 
-      if (!response.ok) {
-        throw new Error(payload?.error ?? 'Could not start the improvement run.')
+        const payload = (await response.json().catch(() => null)) as
+          | { error?: string; run_id?: string }
+          | null
+
+        if (!response.ok) {
+          throw new Error(payload?.error ?? 'Could not start the improvement run.')
+        }
+
+        targetRunId = payload?.run_id ?? targetRunId
       }
 
-      if (payload?.run_id) {
-        router.push(`/bottles/${bottle.id}/improve?runId=${payload.run_id}`)
-        router.refresh()
-      } else {
-        router.refresh()
+      if (!targetRunId) {
+        throw new Error('Could not create or load an improvement run.')
       }
-    } catch (startError) {
-      setError(startError instanceof Error ? startError.message : 'Could not start the improvement run.')
-    } finally {
-      setStartPending(false)
-    }
-  }
 
-  const analyzeRun = async () => {
-    if (!run || analyzePending) {
-      return
-    }
-
-    setAnalyzePending(true)
-    setError(null)
-
-    try {
-      const response = await fetch(`/api/bottle-improvement-runs/${run.id}/analyze`, {
+      const response = await fetch(`/api/bottle-improvement-runs/${targetRunId}/analyze`, {
         method: 'POST',
       })
 
@@ -379,14 +650,15 @@ export function BottleImprovementWorkspace({
         | null
 
       if (!response.ok) {
-        throw new Error(payload?.error ?? 'Unable to analyze this bottle.')
+        throw new Error(payload?.error ?? 'Unable to improve this bottle.')
       }
 
+      router.push(`/bottles/${bottle.id}/improve?runId=${targetRunId}`)
       router.refresh()
-    } catch (analysisError) {
-      setError(analysisError instanceof Error ? analysisError.message : 'Unable to analyze this bottle.')
+    } catch (startError) {
+      setError(startError instanceof Error ? startError.message : 'Could not improve this bottle.')
     } finally {
-      setAnalyzePending(false)
+      setImprovePending(false)
     }
   }
 
@@ -467,15 +739,9 @@ export function BottleImprovementWorkspace({
   }
 
   const actionLabel =
-    run?.status === 'failed'
-      ? 'Retry analysis'
-      : run?.status === 'analyzing'
-        ? 'Analyzing...'
-        : run?.status === 'needs_review'
-          ? 'Re-run analysis'
-          : 'Analyze guidance'
+    run ? formatBottleImprovementPrimaryActionLabel(run.status) : formatBottleImprovementPrimaryActionLabel('no_run')
 
-  const canAnalyze = hasPhotos && run && run.status !== 'analyzing'
+  const canImprove = hasPhotos && run?.status !== 'analyzing'
   const isDiscardedRun = run?.status === 'discarded'
 
   return (
@@ -487,31 +753,21 @@ export function BottleImprovementWorkspace({
       ) : null}
 
       <section className="rounded-[1.6rem] border border-slate-800/80 bg-slate-950/70 p-4 sm:p-5">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-          <div className="space-y-3">
-            <div className="space-y-1">
-              <p className="text-xs font-semibold uppercase tracking-[0.24em] text-amber-300/80">
-                Improve with AI
-              </p>
-              <h2 className="text-xl font-semibold text-slate-50">Improve bottle guidance</h2>
-              <p className="max-w-2xl text-sm leading-6 text-slate-400">
-                This conservative mode uses the saved bottle photos and the current bottle record to
-                improve practical guidance only. Identity fields remain warnings unless you edit
-                them manually elsewhere.
-              </p>
-            </div>
-
-            <div className="flex flex-wrap gap-2">
-              <span className={`rounded-full border px-3 py-1 text-xs font-medium ${statusTone(run?.status ?? 'created')}`}>
-                {run ? statusLabel(run.status) : 'No run yet'}
-              </span>
-              <Chip label="Photos" value={`${bottle.photos.length}`} />
-              <Chip label="Lots" value={`${bottle.active_lot_count}`} />
-              <Chip label="Active bottles" value={`${bottle.active_quantity}`} />
-            </div>
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className={`rounded-full border px-3 py-1 text-xs font-medium ${statusTone(run?.status ?? 'created')}`}>
+              {formatBottleImprovementRunStatus(run?.status ?? 'no_run')}
+            </span>
+            <Chip label="Photos" value={`${bottle.photos.length}`} />
+            <Chip label="Lots" value={`${bottle.active_lot_count}`} />
+            <Chip label="Active bottles" value={`${bottle.active_quantity}`} />
           </div>
 
-          <div className="grid gap-2 sm:grid-cols-2 lg:w-[18rem]">
+          <p className="text-sm leading-6 text-slate-400">
+            {formatBottleImprovementStatusHint(run?.status ?? 'no_run')}
+          </p>
+
+          <div className="flex flex-wrap gap-2">
             <Link
               href={`/bottles/${bottle.id}`}
               className="inline-flex min-h-11 items-center justify-center rounded-full border border-slate-700 bg-slate-950 px-4 text-sm font-medium text-slate-100 transition hover:border-amber-300/40 hover:text-amber-200"
@@ -525,71 +781,52 @@ export function BottleImprovementWorkspace({
               View photos
             </Link>
             {run && !isDiscardedRun ? (
-              <>
-                <button
-                  type="button"
-                  onClick={analyzeRun}
-                  disabled={!canAnalyze}
-                  className="inline-flex min-h-11 items-center justify-center rounded-full bg-amber-300 px-4 text-sm font-semibold text-slate-950 transition hover:bg-amber-200 disabled:cursor-not-allowed disabled:opacity-70"
-                >
-                  {analyzePending ? 'Analyzing...' : actionLabel}
-                </button>
-                <button
-                  type="button"
-                  onClick={discardRun}
-                  disabled={discardPending}
-                  className="inline-flex min-h-11 items-center justify-center rounded-full border border-rose-500/30 bg-rose-500/10 px-4 text-sm font-medium text-rose-100 transition hover:bg-rose-500/20 disabled:cursor-not-allowed disabled:opacity-70"
-                >
-                  {discardPending ? 'Discarding...' : 'Discard run'}
-                </button>
-              </>
-            ) : run && isDiscardedRun ? (
               <button
                 type="button"
-                onClick={startOrRetryImprovement}
-                disabled={!hasPhotos || startPending}
-                className="inline-flex min-h-11 items-center justify-center rounded-full bg-amber-300 px-4 text-sm font-semibold text-slate-950 transition hover:bg-amber-200 disabled:cursor-not-allowed disabled:opacity-70"
+                onClick={discardRun}
+                disabled={discardPending}
+                className="inline-flex min-h-11 items-center justify-center rounded-full border border-rose-500/25 bg-rose-500/10 px-4 text-sm font-medium text-rose-100 transition hover:bg-rose-500/20 disabled:cursor-not-allowed disabled:opacity-70"
               >
-                {startPending ? 'Starting...' : 'Start a new run'}
+                {discardPending ? 'Discarding...' : 'Discard run'}
               </button>
-            ) : (
-              <button
-                type="button"
-                onClick={startOrRetryImprovement}
-                disabled={!hasPhotos || startPending}
-                className="inline-flex min-h-11 items-center justify-center rounded-full bg-amber-300 px-4 text-sm font-semibold text-slate-950 transition hover:bg-amber-200 disabled:cursor-not-allowed disabled:opacity-70"
-              >
-                {startPending ? 'Starting...' : 'Start improvement'}
-              </button>
-            )}
+            ) : null}
           </div>
+
+          {!hasPhotos ? (
+            <div className="rounded-[1.35rem] border border-amber-400/25 bg-amber-400/10 px-4 py-3 text-sm leading-6 text-amber-100">
+              Add at least one saved bottle photo first. This conservative improve mode uses the
+              bottle&apos;s photos rather than text alone.
+            </div>
+          ) : null}
+
+          {run?.analysis_error ? (
+            <div className="rounded-[1.35rem] border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-100">
+              {run.analysis_error}
+            </div>
+          ) : null}
+
+          {run?.suggested_json?.warnings?.length ? (
+            <div className="flex flex-wrap gap-2">
+              {run.suggested_json.warnings.map((warning) => (
+                <span
+                  key={warning}
+                  className="rounded-full border border-amber-400/25 bg-amber-400/10 px-3 py-1 text-xs font-medium text-amber-100"
+                >
+                  {warning}
+                </span>
+              ))}
+            </div>
+          ) : null}
+
+          <button
+            type="button"
+            onClick={improveGuidance}
+            disabled={!canImprove || improvePending}
+            className="inline-flex min-h-11 items-center justify-center rounded-full bg-amber-300 px-5 text-sm font-semibold text-slate-950 transition hover:bg-amber-200 disabled:cursor-not-allowed disabled:opacity-70"
+          >
+            {improvePending ? 'Improving guidance...' : actionLabel}
+          </button>
         </div>
-
-        {!hasPhotos ? (
-          <div className="mt-4 rounded-[1.35rem] border border-amber-400/25 bg-amber-400/10 px-4 py-3 text-sm leading-6 text-amber-100">
-            Add at least one saved bottle photo first. This conservative improve mode uses the
-            bottle&apos;s photos rather than text alone.
-          </div>
-        ) : null}
-
-        {run?.analysis_error ? (
-          <div className="mt-4 rounded-[1.35rem] border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-100">
-            {run.analysis_error}
-          </div>
-        ) : null}
-
-        {run?.suggested_json?.warnings?.length ? (
-          <div className="mt-4 flex flex-wrap gap-2">
-            {run.suggested_json.warnings.map((warning) => (
-              <span
-                key={warning}
-                className="rounded-full border border-amber-400/25 bg-amber-400/10 px-3 py-1 text-xs font-medium text-amber-100"
-              >
-                {warning}
-              </span>
-            ))}
-          </div>
-        ) : null}
       </section>
 
       {hasPhotos ? (
@@ -598,10 +835,7 @@ export function BottleImprovementWorkspace({
             <p className="text-xs font-semibold uppercase tracking-[0.24em] text-amber-300/80">
               Saved photos
             </p>
-            <h3 className="text-lg font-semibold text-slate-50">Bottle photos</h3>
-            <p className="text-sm leading-6 text-slate-400">
-              The improve mode reads the saved bottle photos below.
-            </p>
+            <h3 className="text-lg font-semibold text-slate-50">Reference photos</h3>
           </div>
 
           <div className="overflow-x-auto pb-1">
@@ -649,116 +883,89 @@ export function BottleImprovementWorkspace({
               <p className="text-xs font-semibold uppercase tracking-[0.24em] text-amber-300/80">
                 Guidance review
               </p>
-              <h3 className="text-lg font-semibold text-slate-50">Review and apply guidance</h3>
+              <h3 className="text-lg font-semibold text-slate-50">Current, suggested, final</h3>
               <p className="text-sm leading-6 text-slate-400">
-                The fields below default to the suggested values. Current values stay visible so you
-                can compare before applying updates.
+                Choose current, use the suggestion, or edit the final value for each guidance field.
               </p>
             </div>
 
             <div className="grid gap-3 md:grid-cols-2">
-              <ComparisonCard
+              <GuidanceSelectEditor
                 title="Value band"
-                current={displayValue(bottle.value_band)}
-                suggested={displayValue(suggested.suggested_profile_updates.value_band.value)}
-                note="Edit the final value before applying."
-              >
-                <Select
-                  label="Final value"
-                  name="value_band"
-                  options={valueBandValues}
-                  defaultValue={defaults.value_band}
-                />
-              </ComparisonCard>
-
-              <ComparisonCard
-                title="Drink window"
-                current={displayValue(bottle.drink_window_status)}
-                suggested={displayValue(suggested.suggested_profile_updates.drink_window_status.value)}
-              >
-                <Select
-                  label="Final value"
-                  name="drink_window_status"
-                  options={drinkWindowStatusValues}
-                  defaultValue={defaults.drink_window_status}
-                />
-              </ComparisonCard>
-            </div>
-
-            <div className="grid gap-3 md:grid-cols-2">
-              <ComparisonCard
-                title="Drink window note"
-                current={displayValue(bottle.drink_window_note)}
-                suggested={displayValue(suggested.suggested_profile_updates.drink_window_note.value)}
-              >
-                <Textarea
-                  label="Final value"
-                  name="drink_window_note"
-                  defaultValue={defaults.drink_window_note}
-                  rows={3}
-                />
-              </ComparisonCard>
-
-              <ComparisonCard
-                title="Serving notes"
-                current={displayValue(bottle.serving_notes)}
-                suggested={displayValue(suggested.suggested_profile_updates.serving_notes.value)}
-              >
-                <Textarea
-                  label="Final value"
-                  name="serving_notes"
-                  defaultValue={defaults.serving_notes}
-                  rows={3}
-                />
-              </ComparisonCard>
-            </div>
-
-            <div className="grid gap-3 md:grid-cols-2">
-              <ComparisonCard
-                title="Food pairings"
-                current={displayValue(joinLines(bottle.food_pairings))}
-                suggested={displayValue(
-                  joinLines(suggested.suggested_profile_updates.food_pairings.value)
-                )}
-                note="Use commas or line breaks."
-              >
-                <Textarea
-                  label="Final value"
-                  name="food_pairings"
-                  defaultValue={defaults.food_pairings}
-                  rows={4}
-                />
-              </ComparisonCard>
-
-              <ComparisonCard
-                title="Good for tags"
-                current={displayValue(joinLines(bottle.good_for_tags))}
-                suggested={displayValue(joinLines(suggested.suggested_profile_updates.good_for_tags.value))}
-                note="Use commas or line breaks."
-              >
-                <Textarea
-                  label="Final value"
-                  name="good_for_tags"
-                  defaultValue={defaults.good_for_tags}
-                  rows={4}
-                />
-              </ComparisonCard>
-            </div>
-
-            <ComparisonCard
-              title="Plain English take"
-              current={displayValue(bottle.plain_english_take)}
-              suggested={displayValue(suggested.suggested_profile_updates.plain_english_take.value)}
-            >
-              <Textarea
-                label="Final value"
-                name="plain_english_take"
-                defaultValue={defaults.plain_english_take}
-                rows={3}
+                name="value_band"
+                options={valueBandValues}
+                current={bottle.value_band}
+                suggested={suggested.suggested_profile_updates.value_band.value}
+                defaultValue={defaults.value_band}
+                error={fieldErrors.value_band}
+                help="Pick the final value after comparing current and suggested."
               />
-            </ComparisonCard>
+              <GuidanceSelectEditor
+                title="Drink window"
+                name="drink_window_status"
+                options={drinkWindowStatusValues}
+                current={bottle.drink_window_status}
+                suggested={suggested.suggested_profile_updates.drink_window_status.value}
+                defaultValue={defaults.drink_window_status}
+                error={fieldErrors.drink_window_status}
+                help="Choose how soon the bottle should be opened."
+              />
+            </div>
 
-          {warningList({ bottle, run })}
+            <GuidanceTextEditor
+              title="Drink window note"
+              name="drink_window_note"
+              current={bottle.drink_window_note}
+              suggested={suggested.suggested_profile_updates.drink_window_note.value}
+              defaultValue={defaults.drink_window_note}
+              error={fieldErrors.drink_window_note}
+              help="Short note about timing or window."
+              rows={3}
+            />
+
+            <GuidanceTextEditor
+              title="Serving notes"
+              name="serving_notes"
+              current={bottle.serving_notes}
+              suggested={suggested.suggested_profile_updates.serving_notes.value}
+              defaultValue={defaults.serving_notes}
+              error={fieldErrors.serving_notes}
+              help="Keep this concise and practical."
+              rows={3}
+            />
+
+            <GuidanceListEditor
+              title="Food pairings"
+              name="food_pairings"
+              current={bottle.food_pairings ?? []}
+              suggested={suggested.suggested_profile_updates.food_pairings.value}
+              defaultValue={defaults.food_pairings}
+              error={fieldErrors.food_pairings}
+              help="Comma-separated is fine; one short pairing per item."
+            />
+
+            <GuidanceListEditor
+              title="Good for tags"
+              name="good_for_tags"
+              current={bottle.good_for_tags ?? []}
+              suggested={suggested.suggested_profile_updates.good_for_tags.value}
+              defaultValue={defaults.good_for_tags}
+              error={fieldErrors.good_for_tags}
+              help="Use short tags like weeknight, gifting, or celebratory."
+            />
+
+            <GuidanceTextEditor
+              title="Plain English take"
+              name="plain_english_take"
+              current={bottle.plain_english_take}
+              suggested={suggested.suggested_profile_updates.plain_english_take.value}
+              defaultValue={defaults.plain_english_take}
+              error={fieldErrors.plain_english_take}
+              help="One to three short sentences is plenty."
+              rows={3}
+            />
+
+            {warningList({ bottle, run })}
           </section>
 
           <section className="space-y-4 rounded-[1.6rem] border border-slate-800/80 bg-slate-950/70 p-4 sm:p-5">
@@ -767,6 +974,9 @@ export function BottleImprovementWorkspace({
                 Apply updates
               </p>
               <h3 className="text-lg font-semibold text-slate-50">Save the guidance update</h3>
+              <p className="text-sm leading-6 text-slate-400">
+                Applying now updates this saved bottle&apos;s guidance fields only.
+              </p>
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2">
@@ -807,19 +1017,24 @@ export function BottleImprovementWorkspace({
             </p>
             <h3 className="text-lg font-semibold text-slate-50">
               {run.status === 'failed'
-                ? 'Retry the run to generate suggestions again'
+                ? 'Analysis failed - retry'
                 : run.status === 'analyzing'
-                  ? 'Analysis is running'
-                  : 'Analyze to generate a review'}
+                  ? 'Analyzing guidance...'
+                  : 'Ready to review suggestions'}
             </h3>
             <p className="text-sm leading-6 text-slate-400">
-              {run.status === 'failed'
-                ? 'The run failed safely. You can retry analysis on this same run or discard it and start over.'
-                : run.status === 'analyzing'
-                  ? 'Please wait for the model to finish. Refreshing the page will keep this state.'
-                  : 'Tap Analyze to generate structured guidance suggestions from the bottle photos.'}
+              {formatBottleImprovementStatusHint(run.status)}
             </p>
           </div>
+
+          <button
+            type="button"
+            onClick={improveGuidance}
+            disabled={!canImprove || improvePending}
+            className="inline-flex min-h-11 w-full items-center justify-center rounded-full bg-amber-300 px-5 text-sm font-semibold text-slate-950 transition hover:bg-amber-200 disabled:cursor-not-allowed disabled:opacity-70"
+          >
+            {improvePending ? 'Improving guidance...' : actionLabel}
+          </button>
         </section>
       ) : run && isDiscardedRun ? (
         <section className="space-y-4 rounded-[1.6rem] border border-slate-800/80 bg-slate-950/70 p-4 sm:p-5">
@@ -830,17 +1045,16 @@ export function BottleImprovementWorkspace({
             <h3 className="text-lg font-semibold text-slate-50">This run was discarded</h3>
             <p className="text-sm leading-6 text-slate-400">
               The discarded run is kept for history, but it will not be analyzed or applied again.
-              Start a new run if you want fresh guidance suggestions.
             </p>
           </div>
 
           <button
             type="button"
-            onClick={startOrRetryImprovement}
-            disabled={!hasPhotos || startPending}
+            onClick={improveGuidance}
+            disabled={!hasPhotos || improvePending}
             className="inline-flex min-h-11 w-full items-center justify-center rounded-full bg-amber-300 px-5 text-sm font-semibold text-slate-950 transition hover:bg-amber-200 disabled:cursor-not-allowed disabled:opacity-70"
           >
-            {startPending ? 'Starting...' : 'Start a new run'}
+            {improvePending ? 'Improving guidance...' : 'Improve guidance'}
           </button>
         </section>
       ) : null}

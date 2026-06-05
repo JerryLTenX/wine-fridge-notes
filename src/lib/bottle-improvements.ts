@@ -17,6 +17,63 @@ export const bottleImprovementRunStatusSchema = z.enum(bottleImprovementRunStatu
 
 export type BottleImprovementRunStatus = (typeof bottleImprovementRunStatusValues)[number]
 
+export const bottleImprovementRunStatusLabels: Record<BottleImprovementRunStatus, string> = {
+  created: 'Ready to improve',
+  analyzing: 'Analyzing guidance…',
+  needs_review: 'Review suggestions',
+  applied: 'Applied',
+  failed: 'Analysis failed — retry',
+  discarded: 'Discarded',
+}
+
+export function formatBottleImprovementRunStatus(status: BottleImprovementRunStatus | 'no_run') {
+  if (status === 'no_run') {
+    return 'Ready to improve'
+  }
+
+  return bottleImprovementRunStatusLabels[status]
+}
+
+export function formatBottleImprovementPrimaryActionLabel(
+  status: BottleImprovementRunStatus | 'no_run'
+) {
+  if (status === 'analyzing') {
+    return 'Analyzing guidance…'
+  }
+
+  if (status === 'needs_review') {
+    return 'Re-run guidance'
+  }
+
+  return 'Improve guidance'
+}
+
+export function formatBottleImprovementStatusHint(
+  status: BottleImprovementRunStatus | 'no_run'
+) {
+  if (status === 'analyzing') {
+    return 'Please wait while the saved photos are analyzed.'
+  }
+
+  if (status === 'needs_review') {
+    return 'Compare the current bottle with the suggested guidance below.'
+  }
+
+  if (status === 'failed') {
+    return 'The last pass failed safely. Retry or discard the run.'
+  }
+
+  if (status === 'discarded') {
+    return 'This run was discarded. Start a new one if you want fresh guidance.'
+  }
+
+  if (status === 'applied') {
+    return 'The latest guidance updates have already been applied.'
+  }
+
+  return 'Tap Improve guidance to create or reuse a run and analyze the saved photos.'
+}
+
 export type BottleImprovementRunRecord = {
   id: string
   household_id: string
@@ -295,4 +352,3 @@ export async function markBottleImprovementRunDiscarded(
     throw new Error(`Failed to discard improvement run: ${error.message}`)
   }
 }
-
