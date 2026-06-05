@@ -4,13 +4,16 @@ import { notFound } from 'next/navigation'
 import { deleteBottleAction, deleteLotAction } from '@/app/(protected)/inventory-actions'
 import { PhotoFrame } from '@/components/photo-frame'
 import { PhotoGallery } from '@/components/photo-gallery'
-import { buildLocationLabel, displayVintage, type InventoryLotRecord } from '@/lib/inventory'
+import {
+  buildCompactLocationLabel,
+  buildLocationLabel,
+  displayVintage,
+  formatDrinkWindowStatusLabel,
+  formatValueBandLabel,
+  type InventoryLotRecord,
+} from '@/lib/inventory'
 import { getBottleDetail } from '@/lib/inventory'
 import { requireHouseholdId } from '@/lib/household'
-
-function formatLabel(value: string | null) {
-  return value ? value.replaceAll('_', ' ') : 'Not set'
-}
 
 function GuidanceChip({
   label,
@@ -222,17 +225,16 @@ export default async function BottleDetailPage({
               {bottle.grape_varietal_style ? ` - ${bottle.grape_varietal_style}` : ''}
             </p>
 
-            <div className="grid gap-2 sm:grid-cols-2 lg:max-w-[22rem]">
-              <div className="rounded-[1.2rem] border border-slate-800 bg-slate-950/70 px-4 py-3">
-                <p className="text-[11px] uppercase tracking-[0.18em] text-slate-500">Quantity</p>
-                <p className="mt-1 text-2xl font-semibold text-slate-50">{bottle.active_quantity}</p>
-                <p className="text-xs text-slate-400">Active bottles</p>
-              </div>
-              <div className="rounded-[1.2rem] border border-slate-800 bg-slate-950/70 px-4 py-3">
-                <p className="text-[11px] uppercase tracking-[0.18em] text-slate-500">Lots</p>
-                <p className="mt-1 text-2xl font-semibold text-slate-50">{bottle.active_lot_count}</p>
-                <p className="text-xs text-slate-400">Separate records</p>
-              </div>
+            <div className="flex flex-wrap gap-2 text-[11px] font-medium text-slate-200">
+              <span className="rounded-full border border-slate-800 bg-slate-950/70 px-2.5 py-1">
+                {bottle.active_quantity} bottle{bottle.active_quantity === 1 ? '' : 's'}
+              </span>
+              <span className="rounded-full border border-slate-800 bg-slate-950/70 px-2.5 py-1">
+                {bottle.active_lot_count} lot{bottle.active_lot_count === 1 ? '' : 's'}
+              </span>
+              <span className="rounded-full border border-slate-800 bg-slate-950/70 px-2.5 py-1">
+                {bottle.lots[0] ? buildCompactLocationLabel(bottle.lots[0]) : 'No active lot'}
+              </span>
             </div>
           </div>
         </div>
@@ -250,8 +252,11 @@ export default async function BottleDetailPage({
             </div>
 
             <div className="flex flex-wrap gap-2">
-              <GuidanceChip label="Value band" value={formatLabel(bottle.value_band)} />
-              <GuidanceChip label="Drink window" value={formatLabel(bottle.drink_window_status)} />
+              <GuidanceChip label="Value band" value={formatValueBandLabel(bottle.value_band)} />
+              <GuidanceChip
+                label="Drink window"
+                value={formatDrinkWindowStatusLabel(bottle.drink_window_status)}
+              />
             </div>
 
             <div className="grid gap-3 md:grid-cols-2">
@@ -272,7 +277,7 @@ export default async function BottleDetailPage({
             <p className="text-xs font-semibold uppercase tracking-[0.24em] text-amber-300/80">
               Bottle notes
             </p>
-            <h2 className="text-lg font-semibold text-slate-50">Manual note</h2>
+            <h2 className="text-lg font-semibold text-slate-50">Notes</h2>
           </div>
           <p className="mt-2 text-sm leading-6 text-slate-300">
             {bottle.notes ?? 'No manual note yet.'}
@@ -318,20 +323,20 @@ export default async function BottleDetailPage({
 
       {additionalPhotos.length > 0 ? (
         <section className="space-y-3 rounded-[1.75rem] border border-slate-800/80 bg-slate-950/70 p-4 sm:p-5">
-        <div className="space-y-1">
-          <p className="text-xs font-semibold uppercase tracking-[0.24em] text-amber-300/80">
-            Additional photos
-          </p>
-          <h2 className="text-xl font-semibold text-slate-50">Additional photos</h2>
-        </div>
+          <div className="space-y-1">
+            <p className="text-xs font-semibold uppercase tracking-[0.24em] text-amber-300/80">
+              Additional photos
+            </p>
+            <h2 className="text-xl font-semibold text-slate-50">Additional photos</h2>
+          </div>
 
-        <PhotoGallery
-          bottleId={bottle.id}
-          photos={additionalPhotos}
-          returnTo={`/bottles/${bottle.id}`}
-          showActions
-          variant="strip"
-        />
+          <PhotoGallery
+            bottleId={bottle.id}
+            photos={additionalPhotos}
+            returnTo={`/bottles/${bottle.id}`}
+            showActions
+            variant="strip"
+          />
         </section>
       ) : null}
 

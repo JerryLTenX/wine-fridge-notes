@@ -1,11 +1,40 @@
 import Link from 'next/link'
 
 import { PhotoFrame } from '@/components/photo-frame'
-import { buildLocationLabel, displayVintage, type BottleSummary } from '@/lib/inventory'
+import {
+  buildCompactLocationLabel,
+  buildDecisionTags,
+  displayVintage,
+  formatDrinkWindowStatusLabel,
+  formatValueBandLabel,
+  type BottleSummary,
+} from '@/lib/inventory'
+
+function drinkStatusToneClass(status: string | null) {
+  switch (status) {
+    case 'drink_now':
+      return 'border-emerald-400/25 bg-emerald-400/10 text-emerald-100'
+    case 'drink_soon':
+      return 'border-amber-400/25 bg-amber-400/10 text-amber-100'
+    case 'hold':
+      return 'border-sky-400/25 bg-sky-400/10 text-sky-100'
+    case 'past_peak':
+      return 'border-rose-400/25 bg-rose-400/10 text-rose-100'
+    default:
+      return 'border-slate-700 bg-slate-950/80 text-slate-300'
+  }
+}
+
+function neutralChipClassName() {
+  return 'border border-slate-700 bg-slate-950/80 text-slate-200'
+}
 
 function BottleCard({ bottle }: { bottle: BottleSummary }) {
   const primaryLot = bottle.lots[0]
   const coverLabel = bottle.cover_photo ? bottle.cover_photo.photo_role.replaceAll('_', ' ') : 'Bottle photo'
+  const decisionTags = buildDecisionTags(bottle, 4)
+  const locationLabel = primaryLot ? buildCompactLocationLabel(primaryLot) : 'No active lot'
+  const quantityLabel = `${bottle.active_quantity} bottle${bottle.active_quantity === 1 ? '' : 's'}`
 
   return (
     <Link
@@ -36,6 +65,10 @@ function BottleCard({ bottle }: { bottle: BottleSummary }) {
             <p className="line-clamp-2 text-sm leading-5 text-slate-300">
               {bottle.bottle_name}
             </p>
+            <p className="text-xs leading-5 text-slate-500">
+              {displayVintage(bottle.vintage)}
+              {bottle.region_country ? ` · ${bottle.region_country}` : ''}
+            </p>
           </div>
           {bottle.favorite ? (
             <span className="shrink-0 rounded-full border border-amber-400/30 bg-amber-400/10 px-2.5 py-1 text-[11px] font-medium text-amber-200">
@@ -44,35 +77,38 @@ function BottleCard({ bottle }: { bottle: BottleSummary }) {
           ) : null}
         </div>
 
-        <div className="flex flex-wrap gap-2 text-[11px] font-medium text-slate-200">
-          <span className="rounded-full border border-slate-800 bg-slate-950/70 px-2.5 py-1">
-            {displayVintage(bottle.vintage)}
+        <div className="flex flex-wrap gap-2 text-[11px] font-medium">
+          <span className={`rounded-full px-2.5 py-1 ${drinkStatusToneClass(bottle.drink_window_status)}`}>
+            {formatDrinkWindowStatusLabel(bottle.drink_window_status)}
           </span>
-          <span className="rounded-full border border-slate-800 bg-slate-950/70 px-2.5 py-1">
-            {bottle.active_quantity} bottle{bottle.active_quantity === 1 ? '' : 's'}
+          <span className={`rounded-full px-2.5 py-1 ${neutralChipClassName()}`}>
+            {formatValueBandLabel(bottle.value_band)}
           </span>
-          <span className="rounded-full border border-slate-800 bg-slate-950/70 px-2.5 py-1">
-            {bottle.photo_count} photo{bottle.photo_count === 1 ? '' : 's'}
+          <span className={`rounded-full px-2.5 py-1 ${neutralChipClassName()}`}>
+            {locationLabel}
+          </span>
+          <span className={`rounded-full px-2.5 py-1 ${neutralChipClassName()}`}>
+            {quantityLabel}
           </span>
         </div>
 
-        <div className="space-y-1 text-sm text-slate-300">
-          <p className="font-medium text-slate-100">
-            {primaryLot ? buildLocationLabel(primaryLot) : 'No active lot'}
-          </p>
-          <p className="text-xs uppercase tracking-[0.18em] text-slate-500">
-            {bottle.region_country ?? 'Region not set'}
-          </p>
-        </div>
-
-        <div className="mt-auto flex items-center justify-between gap-3 text-xs text-slate-400">
-          <span>
-            {bottle.active_lot_count} lot{bottle.active_lot_count === 1 ? '' : 's'}
-          </span>
-          <span>
-            {bottle.photo_count} photo{bottle.photo_count === 1 ? '' : 's'}
-          </span>
-        </div>
+        {decisionTags.tags.length > 0 ? (
+          <div className="flex flex-wrap gap-2 text-[11px] font-medium text-slate-200">
+            {decisionTags.tags.map((tag) => (
+              <span
+                key={tag}
+                className="rounded-full border border-slate-800 bg-slate-950/70 px-2.5 py-1"
+              >
+                {tag}
+              </span>
+            ))}
+            {decisionTags.moreCount > 0 ? (
+              <span className="rounded-full border border-slate-800 bg-slate-950/70 px-2.5 py-1 text-slate-400">
+                +{decisionTags.moreCount} more
+              </span>
+            ) : null}
+          </div>
+        ) : null}
       </div>
     </Link>
   )

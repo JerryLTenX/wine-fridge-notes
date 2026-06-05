@@ -317,6 +317,42 @@ export function displayVintage(vintage: number | null) {
   return vintage ? `${vintage}` : 'Vintage unknown'
 }
 
+export function formatValueBandLabel(
+  value: (typeof valueBandValues)[number] | null | undefined
+) {
+  switch (value) {
+    case 'everyday':
+      return 'Everyday'
+    case 'nice_casual':
+      return 'Nice casual'
+    case 'nice_dinner_gift':
+      return 'Nice dinner / gift'
+    case 'special':
+      return 'Special'
+    case 'very_special':
+      return 'Very special'
+    default:
+      return 'Unknown value'
+  }
+}
+
+export function formatDrinkWindowStatusLabel(
+  value: (typeof drinkWindowStatusValues)[number] | null | undefined
+) {
+  switch (value) {
+    case 'drink_now':
+      return 'Drink now'
+    case 'drink_soon':
+      return 'Drink soon'
+    case 'hold':
+      return 'Hold'
+    case 'past_peak':
+      return 'Past peak'
+    default:
+      return 'Unknown'
+  }
+}
+
 export function normalizeTextList(value: string[] | null | undefined) {
   if (!value || value.length === 0) {
     return null
@@ -337,6 +373,37 @@ export function buildLocationLabel(
 
   return `${zoneLabel} shelf ${shelfLabel}${positionLabel}${noteLabel}`
 }
+
+export function buildCompactLocationLabel(
+  lot: Pick<InventoryLotRecord, 'zone' | 'shelf' | 'position'>
+) {
+  const zoneLabel = lot.zone === 'upper' ? 'Upper' : 'Lower'
+  const shelfLabel = lot.shelf.trim()
+  const positionLabel = lot.position ? `, ${lot.position}` : ''
+
+  return `${zoneLabel} shelf ${shelfLabel}${positionLabel}`
+}
+
+export function buildDecisionTags(
+  bottle: Pick<BottleProfileRecord, 'food_pairings' | 'good_for_tags'>,
+  limit = 4
+) {
+  const prioritizedTags = [
+    ...(bottle.good_for_tags ?? []),
+    ...(bottle.food_pairings ?? []),
+  ]
+    .map((tag) => tag.trim())
+    .filter((tag) => tag.length > 0)
+
+  const uniqueTags = Array.from(new Set(prioritizedTags))
+
+  return {
+    tags: uniqueTags.slice(0, limit),
+    moreCount: Math.max(0, uniqueTags.length - limit),
+  }
+}
+
+// TODO(backlog): cellar/fridge zone temperature settings could refine future drink-window guidance.
 
 function mapBottleProfile(row: BottleProfileRecord): BottleProfileRecord {
   return row
