@@ -30,8 +30,7 @@ export default async function LoginPage() {
             Shared household passcode
           </h1>
           <p className="text-sm leading-6 text-slate-300">
-            This keeps the app private for the household while we build the
-            inventory and bottle flows in later phases.
+            Private wine notes for my home collection.
           </p>
         </div>
 
